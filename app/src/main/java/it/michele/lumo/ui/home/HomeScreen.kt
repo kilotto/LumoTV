@@ -1,6 +1,7 @@
 package it.michele.lumo.ui.home
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
@@ -10,14 +11,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -37,11 +36,16 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import it.michele.lumo.R
@@ -49,12 +53,11 @@ import it.michele.lumo.data.xtream.XtreamError
 import it.michele.lumo.ui.components.LumoButton
 import it.michele.lumo.ui.components.Option
 import it.michele.lumo.ui.components.OptionsMenu
-import it.michele.lumo.ui.components.onMenuKey
-import it.michele.lumo.ui.posters.PosterTile
 import kotlinx.coroutines.launch
 
 /** Sezioni dell'app. */
 enum class Section(val title: String) {
+    SEARCH("Cerca"),
     LIVE("TV in diretta"),
     MOVIES("Film"),
     SERIES("Serie TV"),
@@ -169,7 +172,8 @@ fun HomeScreen(
                                     spot.value = null
                                     onOpen(section)
                                 },
-                                modifier = Modifier.weight(1f).height(56.dp)
+                                modifier = (if (section == Section.SEARCH) Modifier.width(56.dp) else Modifier.weight(1f))
+                                    .height(56.dp)
                                     .then(if (section == focused) Modifier.focusRequester(tileFocus) else Modifier),
                                 colors = CardDefaults.colors(
                                     containerColor = MaterialTheme.colorScheme.surface,
@@ -179,7 +183,11 @@ fun HomeScreen(
                                 ),
                             ) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Text(section.title, style = MaterialTheme.typography.titleMedium)
+                                    if (section == Section.SEARCH) {
+                                        SearchIcon(section.title)
+                                    } else {
+                                        Text(section.title, style = MaterialTheme.typography.titleMedium)
+                                    }
                                 }
                             }
                         }
@@ -216,50 +224,46 @@ fun HomeScreen(
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(horizontal = 48.dp),
                     )
-                    LazyRow(
+                    CardRow(
+                        row = row,
                         state = state,
-                        modifier = Modifier.fillMaxWidth().focusGroup(),
-                        contentPadding = PaddingValues(horizontal = 48.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        items(row.cards, key = { it.key }) { card ->
+                        onClick = { card ->
+                            spot.value = HomeSpot(row.id, card.key)
+                            card.onClick()
+                        },
+                        onMenu = { card -> menu = HomeSpot(row.id, card.key) to card },
+                        cardModifier = { _, card ->
                             val place = HomeSpot(row.id, card.key)
-                            fun openMenu() {
-                                menu = place to card
-                            }
-                            Box(Modifier.width(if (row.wide) 152.dp else 120.dp)) {
-                                PosterTile(
-                                    name = card.title,
-                                    image = card.image,
-                                    subtitle = card.subtitle,
-                                    rating = card.rating,
-                                    quality = card.quality,
-                                    progress = card.progress,
-                                    mark = card.mark,
-                                    logo = card.logo,
-                                    aspect = if (row.wide) 16f / 9f else 2f / 3f,
-                                    captionStyle = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
-                                    captionGap = 12.dp,
-                                    onClick = {
+                            (if (place == target) Modifier.focusRequester(cardFocus) else Modifier)
+                                .onFocusChanged {
+                                    if (it.isFocused) {
+                                        target = place
                                         spot.value = place
-                                        card.onClick()
-                                    },
-                                    // Sui canali si usa anche tenere premuto OK, come nella lista.
-                                    onLongClick = if (row.wide) ({ openMenu() }) else null,
-                                    modifier = (if (place == target) Modifier.focusRequester(cardFocus) else Modifier)
-                                        .onFocusChanged {
-                                            if (it.isFocused) {
-                                                target = place
-                                                spot.value = place
-                                            }
-                                        }
-                                        .onMenuKey(::openMenu),
-                                )
-                            }
-                        }
-                    }
+                                    }
+                                }
+                        },
+                    )
                 }
             }
         }
+    }
+}
+
+/** La lente, nel colore del testo del riquadro. */
+@Composable
+private fun SearchIcon(description: String) {
+    val color = LocalContentColor.current
+    Canvas(Modifier.size(22.dp).semantics { contentDescription = description }) {
+        val radius = size.width * 0.34f
+        val center = Offset(size.width * 0.4f, size.height * 0.4f)
+        val width = 2.5.dp.toPx()
+        drawCircle(color, radius, center, style = Stroke(width))
+        drawLine(
+            color,
+            start = center + Offset(radius * 0.72f, radius * 0.72f),
+            end = Offset(size.width * 0.94f, size.height * 0.94f),
+            strokeWidth = width,
+            cap = StrokeCap.Round,
+        )
     }
 }
