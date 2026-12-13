@@ -32,6 +32,23 @@ class MovieCatalogTest {
         ),
     )
 
+    @Test fun altissimaQualitaNascostaMaNonDaglElenchiDellUtente() {
+        val hidden = TitleCatalog.build(
+            listOf(Category("1", "Azione"), Category("2", "Film 4K")),
+            listOf(movie(1, "Faro Blu (2001) HD"), movie(2, "Faro Blu (2001)", category = "2"), movie(3, "Molo 4K")),
+            "Aggiunti di recente",
+            "Tutti i film",
+            hideSuperHigh = true,
+        )
+        assertEquals(listOf(1), hidden.titlesIn(TitleCatalog.ALL_ID).map { it.id })
+        assertEquals(listOf(1), hidden.titlesIn(TitleCatalog.RECENT_ID).map { it.id })
+        assertTrue(hidden.titlesIn("2").isEmpty())
+        assertFalse(hidden.categories.any { it.id == "2" })
+        assertTrue(hidden.versions(hidden.title(1)!!).isEmpty())
+        // Un preferito nascosto si apre ancora e propone la versione normale.
+        assertEquals(listOf(1), hidden.versions(hidden.title(2)!!).map { it.id })
+    }
+
     @Test fun categorieEOrdine() {
         assertEquals(listOf(TitleCatalog.FAVORITES_ID, TitleCatalog.WATCHLIST_ID, TitleCatalog.RECENT_ID, TitleCatalog.WATCHED_ID, TitleCatalog.ALL_ID, "1", "2"), catalog.categories.map { it.id })
         assertEquals(listOf(5, 4, 3, 2, 1), catalog.titlesIn(TitleCatalog.ALL_ID).map { it.id })

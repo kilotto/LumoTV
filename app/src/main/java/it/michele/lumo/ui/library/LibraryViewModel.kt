@@ -38,6 +38,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     fun setWatched(item: Saved, watched: Boolean) = change { it.setWatched(item, watched) }
 
+    fun dismiss(item: Saved) = change { it.dismiss(item) }
+
     fun channelWatched(channelId: Int) = change { it.channelWatched(channelId) }
 
     fun movieWatched(movieId: Int, positionMillis: Long, durationMillis: Long) =

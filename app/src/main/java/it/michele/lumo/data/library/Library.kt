@@ -72,7 +72,17 @@ data class Library(
     val continuing: List<Continuing> = emptyList(),
     /** Film visti e serie completate. */
     val watched: List<Saved> = emptyList(),
+    /** Film suggeriti che non interessano. */
+    val dismissed: List<Saved> = emptyList(),
 ) {
+    /** Film da non suggerire: già scelti, già visti o scartati. */
+    val notSuggested: Set<Int>
+        get() = (favorites + watchlist + watched + dismissed)
+            .filter { it.kind == SavedKind.MOVIE }
+            .mapTo(HashSet()) { it.id }
+
+    fun dismiss(item: Saved): Library = if (item in dismissed) this else copy(dismissed = listOf(item) + dismissed)
+
     fun list(which: SavedList): List<Saved> = when (which) {
         SavedList.FAVORITES -> favorites
         SavedList.WATCHLIST -> watchlist
@@ -156,6 +166,7 @@ data class Library(
         put("favorites", buildJsonArray { favorites.forEach { add(it.key) } })
         put("watchlist", buildJsonArray { watchlist.forEach { add(it.key) } })
         put("watched", buildJsonArray { watched.forEach { add(it.key) } })
+        put("dismissed", buildJsonArray { dismissed.forEach { add(it.key) } })
         put("recent", buildJsonArray { recentChannels.forEach { add(it) } })
         put("continuing", buildJsonArray { continuing.forEach { add(encode(it)) } })
     }.toString()
@@ -194,6 +205,7 @@ data class Library(
                 favorites = texts("favorites").mapNotNull(Saved::of),
                 watchlist = texts("watchlist").mapNotNull(Saved::of),
                 watched = texts("watched").mapNotNull(Saved::of),
+                dismissed = texts("dismissed").mapNotNull(Saved::of),
                 recentChannels = texts("recent").mapNotNull { it.toIntOrNull() },
                 continuing = (root["continuing"] as? JsonArray).orEmpty()
                     .mapNotNull { (it as? JsonObject)?.let(::entry) },

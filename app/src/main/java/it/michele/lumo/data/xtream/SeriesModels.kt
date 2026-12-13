@@ -44,6 +44,8 @@ data class SeriesInfo(
     val rating: Double? = null,
     /** Tutti, in ordine di stagione e numero. */
     val episodes: List<Episode> = emptyList(),
+    /** Codice YouTube del trailer, se il fornitore lo manda. */
+    val trailer: String? = null,
 ) {
     val seasons: List<Int> get() = episodes.map { it.season }.distinct()
 }
@@ -53,7 +55,7 @@ object SeriesParser {
         val id = item.string("series_id")?.toIntOrNull() ?: return@jsonList null
         Series(
             id = id,
-            name = item.string("name") ?: "Serie $id",
+            name = with(VodParser) { item.string("name").withoutEmptyBrackets() } ?: "Serie $id",
             icon = with(VodParser) { item.string("cover").webAddress() },
             categoryId = item.string("category_id") ?: "0",
             rating = item.string("rating")?.toDoubleOrNull() ?: 0.0,
@@ -84,6 +86,7 @@ object SeriesParser {
                 releaseDate = info.string("releaseDate") ?: info.string("releasedate") ?: info.string("release_date"),
                 rating = info.string("rating")?.toDoubleOrNull()?.takeIf { it > 0 },
                 episodes = episodes(root["episodes"]),
+                trailer = Trailer.youtubeId(info.string("youtube_trailer")),
             )
         }
     }

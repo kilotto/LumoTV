@@ -104,6 +104,9 @@ fun homeRows(
     actions: SavedActions,
     open: HomeOpen,
     remove: (key: String) -> Unit,
+    /** Film di "Suggeriti per te". */
+    suggested: List<Int>,
+    dismiss: (movieId: Int) -> Unit,
     /** Adesso, in secondi Unix. */
     now: Long,
 ): List<HomeRow> {
@@ -162,11 +165,19 @@ fun homeRows(
     fun moviesIn(list: SavedList) = library.ids(list, SavedKind.MOVIE).mapNotNull { movies?.title(it) }
     fun seriesIn(list: SavedList) = library.ids(list, SavedKind.SERIES).mapNotNull { series?.title(it) }
 
+    val notSuggested = library.notSuggested
+    fun suggestedCard(movie: Movie): HomeCard {
+        // Sceglierlo, segnarlo o scartarlo lo toglie dalla riga.
+        val card = cards.movie(movie, leaves = { movie.id in it.notSuggested })
+        return card.copy(options = card.options + Option("Non mi interessa", removes = true) { dismiss(movie.id) })
+    }
+
     return listOf(
         HomeRow("continue", "Continua a guardare", library.continuing.mapNotNull(::continueCard)),
         HomeRow(
             "recent", "Canali recenti",
-            library.recentChannels.mapNotNull { live?.channel(it) }.map { cards.channel(it, false) },
+            library.recentChannels.filter { live?.isListed(it) == true }.mapNotNull { live?.channel(it) }
+                .map { cards.channel(it, false) },
             wide = true,
         ),
         HomeRow(
@@ -189,6 +200,10 @@ fun homeRows(
         HomeRow(
             "new-series", "Serie aggiornate",
             series?.titlesIn(TitleCatalog.RECENT_ID).orEmpty().take(NEW_LIMIT).map { cards.series(it) },
+        ),
+        HomeRow(
+            "suggested", "Suggeriti per te",
+            suggested.filter { it !in notSuggested }.mapNotNull { movies?.title(it) }.map(::suggestedCard),
         ),
         HomeRow("movies-watch", "Film da vedere", moviesIn(SavedList.WATCHLIST).map { cards.movie(it, SavedList.WATCHLIST) }),
         HomeRow("series-watch", "Serie da vedere", seriesIn(SavedList.WATCHLIST).map { cards.series(it, SavedList.WATCHLIST) }),

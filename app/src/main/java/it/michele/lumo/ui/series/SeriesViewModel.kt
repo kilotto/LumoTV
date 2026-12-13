@@ -4,13 +4,16 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import it.michele.lumo.data.DeviceSettings
 import it.michele.lumo.data.catalog.TitleCatalog
 import it.michele.lumo.data.isOnline
 import it.michele.lumo.data.library.EpisodeStore
 import it.michele.lumo.data.library.Resume
 import it.michele.lumo.data.library.WatchProgress
 import it.michele.lumo.data.xtream.Episode
+import it.michele.lumo.data.xtream.Category
 import it.michele.lumo.data.xtream.Series
+import it.michele.lumo.data.xtream.Trailer
 import it.michele.lumo.data.xtream.SeriesInfo
 import it.michele.lumo.data.xtream.XtreamClient
 import it.michele.lumo.data.xtream.XtreamCredentials
@@ -71,6 +74,10 @@ class SeriesViewModel(application: Application) : AndroidViewModel(application) 
     private var credentials: XtreamCredentials? = null
     private var job: Job? = null
     private var detailJob: Job? = null
+    private val settings = DeviceSettings(application)
+    /** Ciò che ha mandato il server: serve a rifare il catalogo quando cambia un'impostazione. */
+    private var source: Pair<List<Category>, List<Series>>? = null
+    private var rebuildJob: Job? = null
     /** Serie ed episodio da avviare appena arrivano i dettagli (da "Continua a guardare"). */
     private var autoPlay: Pair<Int, String>? = null
 
@@ -107,24 +114,43 @@ class SeriesViewModel(application: Application) : AndroidViewModel(application) 
     fun reload() {
         val account = credentials ?: return
         job?.cancel()
+        rebuildJob?.cancel()
+        source = null
         _state.update { it.copy(catalog = null, error = null, details = emptyList(), playing = null) }
         job = viewModelScope.launch {
             try {
                 if (!getApplication<Application>().isOnline()) throw XtreamError.NoNetwork
                 // Una richiesta alla volta: alcuni server non ne gradiscono due insieme.
                 val categories = client.seriesCategories(account)
-                val series = client.series(account)
-                val catalog = withContext(Dispatchers.Default) {
-                    TitleCatalog.build(categories, series, "Aggiunte di recente", "Tutte le serie", "Completate")
-                }
-                _state.update { state ->
-                    val known = catalog.categories.any { it.id == state.categoryId }
-                    state.copy(catalog = catalog, categoryId = if (known) state.categoryId else TitleCatalog.RECENT_ID)
-                }
+                source = categories to client.series(account)
+                buildCatalog()
             } catch (e: XtreamError) {
                 _state.update { it.copy(error = e) }
             }
         }
+    }
+
+    private suspend fun buildCatalog() {
+        val (categories, titles) = source ?: return
+        val hide = settings.hideSuperHigh
+        val catalog = withContext(Dispatchers.Default) {
+            TitleCatalog.build(
+                categories, titles, "Aggiunte di recente", "Tutte le serie", "Completate", hideSuperHigh = hide,
+            )
+        }
+        // Impostazione cambiata nel frattempo: ci pensa la ricostruzione partita con quella nuova.
+        if (hide != settings.hideSuperHigh) return
+        _state.update { state ->
+            val known = catalog.categories.any { it.id == state.categoryId }
+            state.copy(catalog = catalog, categoryId = if (known) state.categoryId else TitleCatalog.RECENT_ID)
+        }
+    }
+
+    /** Dopo un cambio nelle impostazioni, senza riscaricare. */
+    fun applySettings() {
+        closeAll()
+        rebuildJob?.cancel()
+        rebuildJob = viewModelScope.launch { buildCatalog() }
     }
 
     fun selectCategory(id: String) {
@@ -167,7 +193,7 @@ class SeriesViewModel(application: Application) : AndroidViewModel(application) 
         detailJob?.cancel()
         updateDetail(series.id) { it.copy(error = null) }
         detailJob = viewModelScope.launch {
-            launch {
+            val related = launch {
                 val started = _state.value.lastEpisodes.keys
                 val (versions, similar) = withContext(Dispatchers.Default) {
                     catalog.versions(series) to catalog.similar(series, isWatched = { it in started })
@@ -182,10 +208,30 @@ class SeriesViewModel(application: Application) : AndroidViewModel(application) 
                 updateDetail(series.id) { it.copy(info = info, season = resume?.episode?.season) }
                 val wanted = autoPlay?.takeIf { it.first == series.id }?.second
                 autoPlay = null
-                info.episodes.firstOrNull { it.id == wanted }?.let { play(it, fromStart = false, fromList = false) }
+                val autoPlayed = info.episodes.firstOrNull { it.id == wanted }
+                if (autoPlayed != null) {
+                    play(autoPlayed, fromStart = false, fromList = false)
+                } else if (info.trailer == null) {
+                    related.join()
+                    findTrailer(account, series.id)
+                }
             } catch (e: XtreamError) {
                 updateDetail(series.id) { it.copy(error = e) }
             }
+        }
+    }
+
+    /** Il trailer può averlo un'altra versione della serie: si chiede una alla volta. */
+    private suspend fun findTrailer(account: XtreamCredentials, seriesId: Int) {
+        val versions = _state.value.details.lastOrNull { it.series.id == seriesId }?.versions.orEmpty()
+        for (version in versions.take(Trailer.MAX_VERSIONS)) {
+            val trailer = try {
+                client.seriesInfo(account, version.id).trailer
+            } catch (e: XtreamError) {
+                null
+            } ?: continue
+            updateDetail(seriesId) { it.copy(info = it.info?.copy(trailer = trailer)) }
+            return
         }
     }
 

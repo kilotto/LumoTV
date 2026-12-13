@@ -59,6 +59,7 @@ fun MoviesArea(
                 catalog = state.catalog,
                 progress = state.progress[detail.movie.id],
                 qualities = state.qualities,
+                progressOf = { state.progress[it.id] },
                 actions = actions,
                 onPlay = viewModel::play,
                 onOpen = viewModel::openRelated,
