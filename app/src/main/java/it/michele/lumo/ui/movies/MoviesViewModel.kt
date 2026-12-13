@@ -4,7 +4,7 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import it.michele.lumo.data.catalog.MovieCatalog
+import it.michele.lumo.data.catalog.TitleCatalog
 import it.michele.lumo.data.catalog.MovieTitles
 import it.michele.lumo.data.isOnline
 import it.michele.lumo.data.library.WatchProgress
@@ -37,9 +37,9 @@ data class MovieDetail(
 data class PlayingMovie(val movie: Movie, val extension: String, val startMillis: Long, val durationMillis: Long)
 
 data class MoviesState(
-    val catalog: MovieCatalog? = null,
+    val catalog: TitleCatalog<Movie>? = null,
     val error: XtreamError? = null,
-    val categoryId: String = MovieCatalog.RECENT_ID,
+    val categoryId: String = TitleCatalog.RECENT_ID,
     /** Film aperto dalla griglia: chiudendo la scheda il focus torna lì. */
     val lastMovieId: Int? = null,
     /** Schede aperte una sull'altra (versioni e simili); l'ultima è quella a schermo. */
@@ -48,9 +48,7 @@ data class MoviesState(
     val progress: Map<Int, WatchProgress> = emptyMap(),
     /** Qualità vera dei film di cui si è letta la scheda, dalla risoluzione del file. */
     val qualities: Map<Int, String> = emptyMap(),
-) {
-    val movies: List<Movie> get() = catalog?.movies(categoryId).orEmpty()
-}
+)
 
 class MoviesViewModel(application: Application) : AndroidViewModel(application) {
     private val client = XtreamClient()
@@ -69,7 +67,7 @@ class MoviesViewModel(application: Application) : AndroidViewModel(application) 
         credentials = account
         detailJob?.cancel()
         _state.value = MoviesState(
-            categoryId = preferences.getString(KEY_CATEGORY, null) ?: MovieCatalog.RECENT_ID,
+            categoryId = preferences.getString(KEY_CATEGORY, null) ?: TitleCatalog.RECENT_ID,
             progress = store.load(account),
         )
         reload()
@@ -85,10 +83,10 @@ class MoviesViewModel(application: Application) : AndroidViewModel(application) 
                 // Una richiesta alla volta: alcuni server non ne gradiscono due insieme.
                 val categories = client.movieCategories(account)
                 val movies = client.movies(account)
-                val catalog = withContext(Dispatchers.Default) { MovieCatalog.build(categories, movies) }
+                val catalog = withContext(Dispatchers.Default) { TitleCatalog.build(categories, movies, "Aggiunti di recente", "Tutti i film") }
                 _state.update { state ->
                     val known = catalog.categories.any { it.id == state.categoryId }
-                    state.copy(catalog = catalog, categoryId = if (known) state.categoryId else MovieCatalog.RECENT_ID)
+                    state.copy(catalog = catalog, categoryId = if (known) state.categoryId else TitleCatalog.RECENT_ID)
                 }
             } catch (e: XtreamError) {
                 _state.update { it.copy(error = e) }
@@ -158,7 +156,7 @@ class MoviesViewModel(application: Application) : AndroidViewModel(application) 
      * Per le versioni che non dichiarano la qualità la si legge dalla loro scheda, una alla volta.
      * Se una non risponde resta senza etichetta.
      */
-    private suspend fun loadVersionQualities(account: XtreamCredentials, catalog: MovieCatalog, movieId: Int) {
+    private suspend fun loadVersionQualities(account: XtreamCredentials, catalog: TitleCatalog<Movie>, movieId: Int) {
         val versions = _state.value.details.lastOrNull { it.movie.id == movieId }?.versions.orEmpty()
         versions.filter { it.id !in _state.value.qualities && catalog.quality(it) == null }.forEach { version ->
             try {

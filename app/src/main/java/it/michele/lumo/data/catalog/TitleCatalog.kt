@@ -1,16 +1,17 @@
 package it.michele.lumo.data.catalog
 
 import it.michele.lumo.data.xtream.Category
-import it.michele.lumo.data.xtream.Movie
+import it.michele.lumo.data.xtream.Title
 
 /**
- * Categorie e film da mostrare. Le prime due categorie sono "Aggiunti di recente" e "Tutti i film".
+ * Categorie e titoli (film o serie) da mostrare. Le prime due categorie sono quelle degli aggiunti di
+ * recente e di tutti.
  * Costruirlo e cercare versioni e simili richiede tempo con cataloghi grandi: mai sul thread principale.
  */
-class MovieCatalog private constructor(
+class TitleCatalog<T : Title> private constructor(
     val categories: List<Category>,
     /** Dal più recente. */
-    private val all: List<Movie>,
+    private val all: List<T>,
 ) {
     private val byId = all.associateBy { it.id }
     private val byCategory = all.groupBy { it.categoryId }
@@ -25,20 +26,20 @@ class MovieCatalog private constructor(
         .take(RECENT_LIMIT)
         .toList()
 
-    fun movies(categoryId: String): List<Movie> = when (categoryId) {
+    fun titlesIn(categoryId: String): List<T> = when (categoryId) {
         RECENT_ID -> recent
         ALL_ID -> all
         else -> byCategory[categoryId].orEmpty()
     }
 
-    fun movie(id: Int): Movie? = byId[id]
+    fun title(id: Int): T? = byId[id]
 
     val isEmpty: Boolean get() = all.isEmpty()
 
-    fun categoryName(movie: Movie): String = categoryNames[movie.categoryId].orEmpty()
+    fun categoryName(movie: T): String = categoryNames[movie.categoryId].orEmpty()
 
-    /** Lo stesso film in altre qualità o categorie. */
-    fun versions(movie: Movie): List<Movie> {
+    /** Lo stesso titolo in altre qualità o categorie. */
+    fun versions(movie: T): List<T> {
         val title = MovieTitles.clean(movie.name)
         if (title.length < 2) return emptyList()
         val year = MovieTitles.year(movie.name)
@@ -57,11 +58,11 @@ class MovieCatalog private constructor(
     }
 
     /** Qualità dal titolo o dal nome della categoria; null se non dichiarata. */
-    fun quality(movie: Movie): String? =
+    fun quality(movie: T): String? =
         MovieTitles.quality(movie.name) ?: MovieTitles.quality(categoryName(movie))
 
     /** Prima i seguiti e la stessa saga, poi la stessa categoria, con i voti alti davanti. */
-    fun similar(movie: Movie, isWatched: (Int) -> Boolean, limit: Int = 15): List<Movie> {
+    fun similar(movie: T, isWatched: (Int) -> Boolean, limit: Int = 15): List<T> {
         val excluded = versions(movie).map { it.id }.toSet() + movie.id
         val saga = MovieTitles.collection(movie.name)
         val scored = all.mapNotNull { other ->
@@ -97,20 +98,26 @@ class MovieCatalog private constructor(
         private const val RECENT_LIMIT = 300
         private val QUALITY_ORDER = listOf(null, "SD", "HD", "FHD", "4K")
 
-        fun build(categories: List<Category>, movies: List<Movie>, hideAdult: Boolean = true): MovieCatalog {
+        fun <T : Title> build(
+            categories: List<Category>,
+            titles: List<T>,
+            recentName: String,
+            allName: String,
+            hideAdult: Boolean = true,
+        ): TitleCatalog<T> {
             val hidden = if (hideAdult) {
                 categories.filter { ADULT.containsMatchIn(it.name) }.map { it.id }.toSet()
             } else {
                 emptySet()
             }
-            val visible = movies
+            val visible = titles
                 .filter { it.categoryId !in hidden && !(hideAdult && ADULT.containsMatchIn(it.name)) }
                 // Lo stesso film può comparire in più categorie con lo stesso numero.
                 .distinctBy { it.id }
                 .sortedByDescending { it.added }
             val used = visible.map { it.categoryId }.toSet()
-            return MovieCatalog(
-                categories = listOf(Category(RECENT_ID, "Aggiunti di recente"), Category(ALL_ID, "Tutti i film")) +
+            return TitleCatalog(
+                categories = listOf(Category(RECENT_ID, recentName), Category(ALL_ID, allName)) +
                     categories.filter { it.id in used },
                 all = visible,
             )

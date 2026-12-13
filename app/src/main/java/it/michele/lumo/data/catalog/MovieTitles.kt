@@ -78,3 +78,22 @@ object MovieTitles {
         }
     }
 }
+
+/** I fornitori scrivono spesso "Serie - S01E03 - Titolo": nella lista basta il titolo dell'episodio. */
+object EpisodeTitles {
+    private val marker = Regex("\\b[sS]\\d{1,2}\\s*[xXeE.]?\\s*[eE]\\d{1,4}\\b")
+    private val edges = charArrayOf(' ', '-', '–', '—', '|', ':', '.', '_')
+
+    fun clean(raw: String, seriesName: String, number: Int): String {
+        val match = marker.find(raw)
+        val text = if (match != null) {
+            raw.substring(match.range.last + 1)
+        } else {
+            val series = MovieTitles.split(seriesName).first
+            if (raw.startsWith(series, ignoreCase = true)) raw.substring(series.length) else raw
+        }
+        // Restano a volte solo le sigle di qualità e lingua.
+        val title = text.trim(*edges)
+        return if (MovieTitles.clean(title).isEmpty()) "Episodio $number" else title
+    }
+}

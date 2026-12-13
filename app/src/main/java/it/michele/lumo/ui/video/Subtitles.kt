@@ -1,4 +1,4 @@
-package it.michele.lumo.ui.movies
+package it.michele.lumo.ui.video
 
 import android.graphics.Typeface
 import android.text.Spanned

@@ -16,7 +16,10 @@ class MovieCatalogTest {
         Movie(id, name, null, category, rating = 0.0, ext = "mp4", added = added)
 
     private val categories = listOf(Category("1", "Azione"), Category("2", "Film 4K"), Category("9", "Adulti XXX"))
-    private val catalog = MovieCatalog.build(
+    private fun build(categories: List<Category>, movies: List<Movie>) =
+        TitleCatalog.build(categories, movies, "Aggiunti di recente", "Tutti i film")
+
+    private val catalog = build(
         categories,
         listOf(
             movie(1, "IT | Faro Blu (2001) HD"),
@@ -30,26 +33,26 @@ class MovieCatalogTest {
     )
 
     @Test fun categorieEOrdine() {
-        assertEquals(listOf(MovieCatalog.RECENT_ID, MovieCatalog.ALL_ID, "1", "2"), catalog.categories.map { it.id })
-        assertEquals(listOf(5, 4, 3, 2, 1), catalog.movies(MovieCatalog.ALL_ID).map { it.id })
+        assertEquals(listOf(TitleCatalog.RECENT_ID, TitleCatalog.ALL_ID, "1", "2"), catalog.categories.map { it.id })
+        assertEquals(listOf(5, 4, 3, 2, 1), catalog.titlesIn(TitleCatalog.ALL_ID).map { it.id })
         // Nei recenti "Faro Blu" compare una volta sola.
-        assertEquals(listOf(5, 4, 3), catalog.movies(MovieCatalog.RECENT_ID).map { it.id })
-        assertNull(catalog.movie(6))
+        assertEquals(listOf(5, 4, 3), catalog.titlesIn(TitleCatalog.RECENT_ID).map { it.id })
+        assertNull(catalog.title(6))
     }
 
     @Test fun altreVersioniSoloDelloStessoAnno() {
-        assertEquals(listOf(2), catalog.versions(catalog.movie(1)!!).map { it.id })
-        assertTrue(catalog.versions(catalog.movie(3)!!).isEmpty())
+        assertEquals(listOf(2), catalog.versions(catalog.title(1)!!).map { it.id })
+        assertTrue(catalog.versions(catalog.title(3)!!).isEmpty())
     }
 
     @Test fun similiConIlSeguitoDavanti() {
-        val similar = catalog.similar(catalog.movie(1)!!, isWatched = { false }).map { it.id }
+        val similar = catalog.similar(catalog.title(1)!!, isWatched = { false }).map { it.id }
         assertEquals(4, similar.first())
         assertFalse(1 in similar || 2 in similar || 3 in similar)
     }
 
     @Test fun similiSenzaLoStessoFilmConDueTitoli() {
-        val catalog = MovieCatalog.build(
+        val catalog = build(
             categories,
             listOf(
                 movie(1, "Faro Blu").copy(tmdbId = 10),
@@ -60,7 +63,7 @@ class MovieCatalogTest {
                 movie(6, "Altro senza codice"),
             ),
         )
-        val similar = catalog.similar(catalog.movie(1)!!, isWatched = { false }).map { it.id }
+        val similar = catalog.similar(catalog.title(1)!!, isWatched = { false }).map { it.id }
         assertEquals(listOf(6, 5, 4), similar)
     }
 

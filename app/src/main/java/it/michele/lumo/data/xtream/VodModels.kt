@@ -7,19 +7,30 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import java.io.InputStream
 
-data class Movie(
-    val id: Int,
-    val name: String,
-    val icon: String?,
-    val categoryId: String,
+/** Ciò che film e serie hanno in comune: locandina, categoria, voto. */
+interface Title {
+    val id: Int
+    val name: String
+    val icon: String?
+    val categoryId: String
     /** Da 0 a 10; 0 se il server non lo dice. */
-    val rating: Double,
+    val rating: Double
+    /** Quando è stato aggiunto (le serie: aggiornato), in secondi Unix. */
+    val added: Long
+    val tmdbId: Int?
+}
+
+data class Movie(
+    override val id: Int,
+    override val name: String,
+    override val icon: String?,
+    override val categoryId: String,
+    override val rating: Double,
     /** Estensione del file (mp4, mkv…). */
     val ext: String,
-    /** Quando è stato aggiunto, in secondi Unix. */
-    val added: Long,
-    val tmdbId: Int? = null,
-)
+    override val added: Long,
+    override val tmdbId: Int? = null,
+) : Title
 
 data class MovieInfo(
     val poster: String? = null,
@@ -90,15 +101,15 @@ object VodParser {
         return seconds.takeIf { it > 0 }
     }
 
-    private fun backdrop(info: JsonObject): String? = when (val value = info["backdrop_path"]) {
+    internal fun backdrop(info: JsonObject): String? = when (val value = info["backdrop_path"]) {
         is JsonArray -> (value.firstOrNull() as? JsonPrimitive)?.contentOrNull
         is JsonPrimitive -> value.contentOrNull
         else -> null
     }
 
     /** L'estensione finisce nell'indirizzo del film: solo lettere e cifre. */
-    private fun extension(raw: String?): String? =
+    internal fun extension(raw: String?): String? =
         raw?.lowercase()?.takeIf { it.length in 2..5 && it.all(Char::isLetterOrDigit) }
 
-    private fun String?.webAddress(): String? = this?.trim()?.takeIf { it.startsWith("http", ignoreCase = true) }
+    internal fun String?.webAddress(): String? = this?.trim()?.takeIf { it.startsWith("http", ignoreCase = true) }
 }

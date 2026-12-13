@@ -1,26 +1,17 @@
 package it.michele.lumo.ui.movies
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,26 +22,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import coil3.compose.AsyncImage
-import it.michele.lumo.data.catalog.MovieCatalog
+import it.michele.lumo.data.catalog.TitleCatalog
 import it.michele.lumo.data.catalog.MovieTitles
 import it.michele.lumo.data.library.WatchProgress
 import it.michele.lumo.data.xtream.Movie
 import it.michele.lumo.ui.components.LumoButton
 import it.michele.lumo.ui.components.ProgressLine
+import it.michele.lumo.ui.posters.Credit
+import it.michele.lumo.ui.posters.DetailBackdrop
+import it.michele.lumo.ui.posters.DetailPoster
+import it.michele.lumo.ui.posters.Shelf
+import it.michele.lumo.ui.posters.timecode
 import java.util.Locale
 import kotlinx.coroutines.launch
 
@@ -58,7 +48,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun MovieDetailScreen(
     detail: MovieDetail,
-    catalog: MovieCatalog,
+    catalog: TitleCatalog<Movie>,
     progress: WatchProgress?,
     qualities: Map<Int, String>,
     onPlay: (fromStart: Boolean) -> Unit,
@@ -90,22 +80,11 @@ fun MovieDetailScreen(
     BackHandler { onBack() }
 
     Box(Modifier.fillMaxSize()) {
-        val backdrop = info?.backdrop
-        if (backdrop != null) {
-            val background = MaterialTheme.colorScheme.background
-            AsyncImage(backdrop, null, Modifier.fillMaxSize().alpha(0.35f), contentScale = ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to background, 1f to background.copy(alpha = 0.3f))))
-        }
+        DetailBackdrop(info?.backdrop)
         Box(Modifier.size(1.dp).focusProperties { canFocus = !settled }.focusable())
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(vertical = 32.dp)) {
             Row(Modifier.padding(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                Box(
-                    Modifier.width(180.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surface),
-                ) {
-                    val poster = info?.poster ?: movie.icon
-                    if (poster != null) AsyncImage(poster, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                }
+                DetailPoster(info?.poster ?: movie.icon)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(title, style = MaterialTheme.typography.headlineMedium)
                     val rating = info?.rating ?: movie.rating
@@ -175,64 +154,8 @@ fun MovieDetailScreen(
     }
 }
 
-@Composable
-private fun Credit(label: String, value: String) {
-    Text(
-        "$label: $value",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-    )
-}
-
-/** Riga di locandine che scorre in orizzontale. [focusId] è il film su cui rimettere il focus. */
-@Composable
-private fun Shelf(
-    title: String,
-    movies: List<Movie>,
-    focusId: Int?,
-    focus: FocusRequester,
-    onOpen: (Movie) -> Unit,
-    quality: (Movie) -> String?,
-) {
-    val index = movies.indexOfFirst { it.id == focusId }
-    val state = rememberLazyListState(index.coerceAtLeast(0))
-    Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 48.dp))
-        LazyRow(
-            state = state,
-            modifier = Modifier.fillMaxWidth().height(244.dp).focusGroup(),
-            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            items(movies, key = { it.id }) { movie ->
-                Box(Modifier.width(120.dp)) {
-                    PosterCard(
-                        movie = movie,
-                        progress = null,
-                        quality = quality(movie),
-                        onClick = { onOpen(movie) },
-                        modifier = if (movie.id == focusId) Modifier.focusRequester(focus) else Modifier,
-                        // Più grande e staccato: la locandina a fuoco si ingrandisce verso il titolo.
-                        captionStyle = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
-                        captionGap = 14.dp,
-                    )
-                }
-            }
-        }
-    }
-}
-
 /** "1 h 58 min". */
-private fun length(seconds: Long): String {
+internal fun length(seconds: Long): String {
     val minutes = seconds / 60
     return if (minutes >= 60) "${minutes / 60} h ${minutes % 60} min" else "$minutes min"
-}
-
-/** "1:02:03" o "02:03". */
-internal fun timecode(millis: Long): String {
-    val seconds = millis / 1000
-    val minutes = "%02d:%02d".format(seconds / 60 % 60, seconds % 60)
-    return if (seconds >= 3600) "${seconds / 3600}:$minutes" else minutes
 }

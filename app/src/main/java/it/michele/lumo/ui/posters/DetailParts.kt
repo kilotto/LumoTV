@@ -1,0 +1,110 @@
+package it.michele.lumo.ui.posters
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import coil3.compose.AsyncImage
+import it.michele.lumo.data.xtream.Title
+
+/** Pezzi comuni alle schede di film e serie. */
+
+/** Immagine di sfondo, scurita a sinistra dove stanno le scritte. */
+@Composable
+fun DetailBackdrop(address: String?) {
+    if (address == null) return
+    val background = MaterialTheme.colorScheme.background
+    AsyncImage(address, null, Modifier.fillMaxSize().alpha(0.35f), contentScale = ContentScale.Crop)
+    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to background, 1f to background.copy(alpha = 0.3f))))
+}
+
+@Composable
+fun DetailPoster(address: String?) {
+    Box(
+        Modifier.width(180.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.surface),
+    ) {
+        if (address != null) AsyncImage(address, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    }
+}
+
+@Composable
+fun Credit(label: String, value: String) {
+    Text(
+        "$label: $value",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/** Riga di locandine che scorre in orizzontale. [focusId] è il titolo su cui rimettere il focus. */
+@Composable
+fun <T : Title> Shelf(
+    title: String,
+    titles: List<T>,
+    focusId: Int?,
+    focus: FocusRequester,
+    onOpen: (T) -> Unit,
+    quality: (T) -> String?,
+) {
+    val index = titles.indexOfFirst { it.id == focusId }
+    val state = rememberLazyListState(index.coerceAtLeast(0))
+    Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 48.dp))
+        LazyRow(
+            state = state,
+            modifier = Modifier.fillMaxWidth().height(244.dp).focusGroup(),
+            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            items(titles, key = { it.id }) { item ->
+                Box(Modifier.width(120.dp)) {
+                    PosterCard(
+                        item = item,
+                        progress = null,
+                        quality = quality(item),
+                        onClick = { onOpen(item) },
+                        modifier = if (item.id == focusId) Modifier.focusRequester(focus) else Modifier,
+                        // Più grande e staccato: la locandina a fuoco si ingrandisce verso il titolo.
+                        captionStyle = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
+                        captionGap = 14.dp,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** "1:02:03" o "02:03". */
+internal fun timecode(millis: Long): String {
+    val seconds = millis / 1000
+    val minutes = "%02d:%02d".format(seconds / 60 % 60, seconds % 60)
+    return if (seconds >= 3600) "${seconds / 3600}:$minutes" else minutes
+}
