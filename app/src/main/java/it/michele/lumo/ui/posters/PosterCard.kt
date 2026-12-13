@@ -1,4 +1,4 @@
-package it.michele.lumo.ui.movies
+package it.michele.lumo.ui.posters
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -26,14 +26,14 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import it.michele.lumo.data.library.WatchProgress
-import it.michele.lumo.data.xtream.Movie
+import it.michele.lumo.data.xtream.Title
 import it.michele.lumo.ui.components.ProgressLine
 import java.util.Locale
 
 /** Locandina con titolo. Con il focus ha il bordo avorio e si ingrandisce. */
 @Composable
 fun PosterCard(
-    movie: Movie,
+    item: Title,
     progress: WatchProgress?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -63,15 +63,15 @@ fun PosterCard(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 // Sotto l'immagine: si vede se la locandina manca o non si carica.
                 Text(
-                    movie.name,
+                    item.name,
                     modifier = Modifier.padding(8.dp),
                     style = MaterialTheme.typography.labelMedium,
                     textAlign = TextAlign.Center,
                     maxLines = 4,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (movie.icon != null) {
-                    AsyncImage(movie.icon, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                if (item.icon != null) {
+                    AsyncImage(item.icon, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 }
                 if (quality != null) {
                     Text(
@@ -83,9 +83,9 @@ fun PosterCard(
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
-                if (movie.rating > 0) {
+                if (item.rating > 0) {
                     Text(
-                        "★ " + String.format(Locale.ITALY, "%.1f", movie.rating),
+                        "★ " + String.format(Locale.ITALY, "%.1f", item.rating),
                         style = MaterialTheme.typography.labelSmall,
                         // Fondo scuro: la locandina sotto può essere di qualsiasi colore.
                         color = Color.White,
@@ -111,7 +111,7 @@ fun PosterCard(
             }
         }
         Text(
-            movie.name,
+            item.name,
             modifier = Modifier.padding(top = captionGap),
             style = captionStyle,
             maxLines = 1,

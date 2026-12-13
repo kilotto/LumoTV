@@ -1,4 +1,4 @@
-package it.michele.lumo.ui.movies
+package it.michele.lumo.ui.video
 
 import android.view.LayoutInflater
 import android.view.View
@@ -51,9 +51,7 @@ import androidx.media3.ui.PlayerView
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import it.michele.lumo.R
-import it.michele.lumo.data.catalog.MovieTitles
-import it.michele.lumo.data.xtream.XtreamCredentials
-import it.michele.lumo.player.MoviePlayer
+import it.michele.lumo.player.VideoPlayer
 import it.michele.lumo.player.PlaybackState
 import it.michele.lumo.player.TrackChoices
 import it.michele.lumo.player.TrackOption
@@ -62,35 +60,61 @@ import it.michele.lumo.ui.components.ProgressLine
 import it.michele.lumo.ui.components.TvRow
 import it.michele.lumo.ui.live.InfoPanel
 import it.michele.lumo.ui.live.KeyHint
+import it.michele.lumo.ui.posters.timecode
 import kotlinx.coroutines.delay
 
+/** Film o episodio da riprodurre. [address] contiene le credenziali: mai nei log né a schermo. */
+data class PlayingVideo(
+    /** Numero del film o dell'episodio. */
+    val id: String,
+    val isEpisode: Boolean,
+    val title: String,
+    /** Per gli episodi "S1 E3 · Titolo". */
+    val subtitle: String? = null,
+    val address: String,
+    val startMillis: Long,
+    val durationMillis: Long,
+)
+
 /**
- * Film a tutto schermo. OK mostra le informazioni e poi mette in pausa, ◀ ▶ saltano di 10 secondi,
+ * Film o episodio a tutto schermo. OK mostra le informazioni e poi mette in pausa, ◀ ▶ saltano di 10 secondi,
  * riavvolgi e avanti di 1 minuto, Menu sceglie audio e sottotitoli, Indietro torna alla scheda.
+ * Se c'è un [next], alla fine parte da solo dopo un conto alla rovescia.
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun MoviePlayerScreen(
-    credentials: XtreamCredentials,
-    playing: PlayingMovie,
-    onProgress: (positionMillis: Long, durationMillis: Long) -> Unit,
+fun VideoPlayerScreen(
+    video: PlayingVideo,
+    onProgress: (id: String, positionMillis: Long, durationMillis: Long) -> Unit,
     onExit: () -> Unit,
+    /** "S1 E4 · Titolo" dell'episodio che segue; null se non ce n'è. */
+    next: String? = null,
+    onNext: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var movie by remember { mutableStateOf<MoviePlayer?>(null) }
+    var movie by remember { mutableStateOf<VideoPlayer?>(null) }
     val save by rememberUpdatedState(onProgress)
-    LifecycleStartEffect(credentials) {
-        val player = MoviePlayer(context.applicationContext, credentials, scope)
+    val current by rememberUpdatedState(video)
+    // Il video che il player ha aperto davvero: è quello di cui salvare il punto.
+    var loaded by remember { mutableStateOf("") }
+    fun VideoPlayer.open(target: PlayingVideo) {
+        loaded = target.id
         // Un attimo di attesa: il server deve liberare la connessione di prima.
-        player.play(playing.movie.id, playing.extension, playing.startMillis, playing.durationMillis, SETTLE_MILLIS)
+        play(target.id, target.isEpisode, target.address, target.startMillis, target.durationMillis, SETTLE_MILLIS)
+    }
+    LifecycleStartEffect(Unit) {
+        val player = VideoPlayer(context.applicationContext, scope)
+        player.open(current)
         movie = player
         onStopOrDispose {
-            save(player.positionMillis(), player.durationMillis())
+            save(loaded, player.positionMillis(), player.durationMillis())
             player.release()
             movie = null
         }
     }
+    // L'episodio seguente si apre nello stesso player.
+    LaunchedEffect(video.id) { movie?.let { if (loaded != video.id) it.open(video) } }
     // Con Home o standby si torna alla scheda: il video non riparte da solo.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { onExit() }
 
@@ -107,8 +131,8 @@ fun MoviePlayerScreen(
     val subtitlesFlow = movie?.subtitles
     val subtitles = if (subtitlesFlow != null) subtitlesFlow.collectAsStateWithLifecycle().value else emptyList()
 
-    var position by remember { mutableLongStateOf(playing.startMillis) }
-    var duration by remember { mutableLongStateOf(playing.durationMillis) }
+    var position by remember { mutableLongStateOf(video.startMillis) }
+    var duration by remember { mutableLongStateOf(video.durationMillis) }
     LaunchedEffect(movie) {
         var ticks = 0
         while (true) {
@@ -117,15 +141,33 @@ fun MoviePlayerScreen(
             position = player.positionMillis()
             duration = player.durationMillis()
             // Ogni tanto si salva anche durante la visione, nel caso l'app venga chiusa.
-            if (++ticks % SAVE_TICKS == 0) save(position, duration)
+            if (++ticks % SAVE_TICKS == 0) save(loaded, position, duration)
         }
     }
-    LaunchedEffect(playback) { if (playback == PlaybackState.Finished) onExit() }
+    val finished = playback == PlaybackState.Finished
+    var countdown by remember(video.id) { mutableIntStateOf(COUNTDOWN_SECONDS) }
+    val advance by rememberUpdatedState(onNext)
+    LaunchedEffect(finished) {
+        val player = movie
+        if (!finished || player == null) return@LaunchedEffect
+        save(loaded, player.durationMillis(), player.durationMillis())
+        if (next == null) {
+            onExit()
+            return@LaunchedEffect
+        }
+        while (countdown > 0) {
+            delay(1_000)
+            countdown--
+        }
+        advance()
+    }
+    // Il conto alla rovescia è a schermo.
+    val ending = finished && next != null && loaded == video.id
 
     var panelOpen by remember { mutableStateOf(false) }
     var infoRequest by remember { mutableIntStateOf(0) }
     var infoVisible by remember { mutableStateOf(true) }
-    LaunchedEffect(infoRequest) {
+    LaunchedEffect(infoRequest, video.id) {
         infoVisible = true
         delay(INFO_MILLIS)
         infoVisible = false
@@ -133,12 +175,20 @@ fun MoviePlayerScreen(
 
     val videoFocus = remember { FocusRequester() }
     val retryFocus = remember { FocusRequester() }
-    LaunchedEffect(failed != null, panelOpen) {
+    val nextFocus = remember { FocusRequester() }
+    LaunchedEffect(ending) { if (ending) panelOpen = false }
+    LaunchedEffect(failed != null, panelOpen, ending) {
         withFrameNanos { }
-        if (!panelOpen) (if (failed != null) retryFocus else videoFocus).requestFocus()
+        if (!panelOpen) {
+            when {
+                failed != null -> retryFocus
+                ending -> nextFocus
+                else -> videoFocus
+            }.requestFocus()
+        }
     }
     BackHandler { if (panelOpen) panelOpen = false else onExit() }
-    val infoShown = !panelOpen && failed == null &&
+    val infoShown = !panelOpen && failed == null && !ending &&
         (infoVisible || paused || seekTarget != null || playback == PlaybackState.Loading)
 
     Box(
@@ -148,6 +198,12 @@ fun MoviePlayerScreen(
             .onPreviewKeyEvent { event ->
                 val player = movie
                 val down = event.type == KeyEventType.KeyDown
+                if (ending) {
+                    // OK e Indietro vanno ai pulsanti; play/pausa fa partire subito.
+                    if (event.key != Key.MediaPlayPause && event.key != Key.MediaPlay) return@onPreviewKeyEvent false
+                    if (down) advance()
+                    return@onPreviewKeyEvent true
+                }
                 if (event.key == Key.Menu && failed == null) {
                     if (down && event.nativeKeyEvent.repeatCount == 0) panelOpen = !panelOpen
                     return@onPreviewKeyEvent true
@@ -192,7 +248,11 @@ fun MoviePlayerScreen(
         Subtitles(subtitles, Modifier.align(Alignment.BottomCenter).padding(bottom = if (infoShown) 200.dp else 36.dp))
 
         if (playback == PlaybackState.Loading) {
-            Text("Carico il film…", Modifier.align(Alignment.Center), color = Color.White)
+            Text(
+                if (video.isEpisode) "Carico l'episodio…" else "Carico il film…",
+                Modifier.align(Alignment.Center),
+                color = Color.White,
+            )
         }
         if (failed != null) {
             Column(
@@ -208,10 +268,25 @@ fun MoviePlayerScreen(
                 }
             }
         }
+        if (ending) {
+            Column(
+                Modifier.align(Alignment.Center).background(Color(0xEE08161F)).padding(32.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("Prossimo episodio tra $countdown secondi", style = MaterialTheme.typography.titleLarge)
+                Text(next.orEmpty())
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    LumoButton("Riproduci ora", { advance() }, Modifier.focusRequester(nextFocus))
+                    LumoButton("Torna alla scheda", onExit)
+                }
+            }
+        }
         if (infoShown) {
             val shown = seekTarget ?: position
             InfoPanel(Modifier.align(Alignment.BottomStart)) {
-                Text(MovieTitles.split(playing.movie.name).first, style = MaterialTheme.typography.headlineSmall)
+                Text(video.title, style = MaterialTheme.typography.headlineSmall)
+                video.subtitle?.let { Text(it) }
                 ProgressLine(if (duration > 0) shown.toFloat() / duration else 0f, Modifier.fillMaxWidth())
                 val status = when {
                     seekTarget != null -> "Vado a "
@@ -292,3 +367,4 @@ private const val INFO_MILLIS = 4_000L
 private const val STEP_MILLIS = 10_000L
 private const val LONG_STEP_MILLIS = 60_000L
 private const val SAVE_TICKS = 20
+private const val COUNTDOWN_SECONDS = 10

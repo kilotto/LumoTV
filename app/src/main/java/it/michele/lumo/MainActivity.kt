@@ -12,6 +12,8 @@ import it.michele.lumo.ui.live.LiveViewModel
 import it.michele.lumo.ui.live.ReplayScreen
 import it.michele.lumo.ui.movies.MoviesArea
 import it.michele.lumo.ui.movies.MoviesViewModel
+import it.michele.lumo.ui.series.SeriesArea
+import it.michele.lumo.ui.series.SeriesViewModel
 import it.michele.lumo.ui.guide.GuideScreen
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -36,6 +38,7 @@ class MainActivity : ComponentActivity() {
     private val viewModel: AppViewModel by viewModels()
     private val liveViewModel: LiveViewModel by viewModels()
     private val moviesViewModel: MoviesViewModel by viewModels()
+    private val seriesViewModel: SeriesViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -95,6 +98,12 @@ class MainActivity : ComponentActivity() {
             val movies by moviesViewModel.state.collectAsStateWithLifecycle()
             LaunchedEffect(home.credentials) { moviesViewModel.load(home.credentials) }
             MoviesArea(home.credentials, movies, moviesViewModel, onHome = { open(null) })
+            return
+        }
+        if (section == Section.SERIES) {
+            val series by seriesViewModel.state.collectAsStateWithLifecycle()
+            LaunchedEffect(home.credentials) { seriesViewModel.load(home.credentials) }
+            SeriesArea(home.credentials, series, seriesViewModel, onHome = { open(null) })
             return
         }
         if (section != Section.LIVE) {

@@ -30,6 +30,18 @@ fun movieUrl(credentials: XtreamCredentials, movieId: Int, extension: String): S
         .toString()
 }
 
+/** URL di un episodio. Contiene le credenziali: non va mai scritto nei log. */
+fun episodeUrl(credentials: XtreamCredentials, episodeId: String, extension: String): String {
+    val server = requireNotNull(ServerAddress.normalize(credentials.server))
+    return server.toHttpUrl().newBuilder()
+        .addPathSegment("series")
+        .addPathSegment(credentials.username)
+        .addPathSegment(credentials.password)
+        .addPathSegment("$episodeId.$extension")
+        .build()
+        .toString()
+}
+
 data class Attempt(val format: StreamFormat, val delayMillis: Long)
 
 /**

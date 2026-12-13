@@ -13,7 +13,6 @@ import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
-import it.michele.lumo.data.xtream.XtreamCredentials
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -28,13 +27,12 @@ data class TrackOption(val label: String, val selected: Boolean, internal val gr
 data class TrackChoices(val audio: List<TrackOption> = emptyList(), val subtitles: List<TrackOption> = emptyList())
 
 /**
- * Player dei film. A differenza della diretta ci si può spostare nel file; dopo un errore si riapre
- * dal punto raggiunto.
+ * Player di film ed episodi. A differenza della diretta ci si può spostare nel file; dopo un errore si
+ * riapre dal punto raggiunto.
  */
 @OptIn(UnstableApi::class)
-class MoviePlayer(
+class VideoPlayer(
     context: Context,
-    private val credentials: XtreamCredentials,
     private val scope: CoroutineScope,
 ) {
     private val _state = MutableStateFlow<PlaybackState>(PlaybackState.Loading)
@@ -54,7 +52,9 @@ class MoviePlayer(
     /** Le righe di testo dei sottotitoli da mostrare ora. Quelli a immagine li disegna la PlayerView. */
     val subtitles: StateFlow<List<CharSequence>> = _subtitles.asStateFlow()
 
-    private var movieId = 0
+    /** Per il log: il numero del film o dell'episodio. */
+    private var videoId = ""
+    private var episode = false
     private var url = ""
     /** Da dove (ri)aprire il file. */
     private var resumeMillis = 0L
@@ -95,13 +95,22 @@ class MoviePlayer(
     }
 
     /** [durationMillis] è quella dichiarata dal server, finché il file non dice la sua. */
-    fun play(id: Int, extension: String, startMillis: Long, durationMillis: Long, settleMillis: Long = 0) {
-        movieId = id
-        url = movieUrl(credentials, id, extension)
+    fun play(
+        id: String,
+        isEpisode: Boolean,
+        address: String,
+        startMillis: Long,
+        durationMillis: Long,
+        settleMillis: Long = 0,
+    ) {
+        videoId = id
+        episode = isEpisode
+        url = address
         resumeMillis = startMillis
         knownDuration = durationMillis
         failures = 0
         _paused.value = false
+        _tracks.value = TrackChoices()
         open(settleMillis)
     }
 
@@ -251,7 +260,7 @@ class MoviePlayer(
     private fun onFailure(error: PlaybackException?) {
         val status = (error?.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode
         // Solo codici di errore: mai URL, che contengono le credenziali.
-        Log.i("Lumo", "film $movieId tentativo ${failures + 1}: errore ${error?.errorCodeName ?: "flusso fermo o chiuso"} http=$status")
+        Log.i("Lumo", "${if (episode) "episodio" else "film"} $videoId tentativo ${failures + 1}: errore ${error?.errorCodeName ?: "flusso fermo o chiuso"} http=$status")
         // Il punto raggiunto va letto prima di fermare il player.
         resumeMillis = _seekTarget.value ?: positionMillis()
         failures++
@@ -266,11 +275,11 @@ class MoviePlayer(
 
     private fun describe(error: PlaybackException?, status: Int?): PlaybackState.Failed = when {
         status == 404 -> PlaybackState.Failed(
-            "Film non disponibile",
+            if (episode) "Episodio non disponibile" else "Film non disponibile",
             "Il server non ha il file (errore 404). Prova un'altra versione dalla scheda.",
         )
         status != null -> PlaybackState.Failed(
-            "Il server ha rifiutato il film ($status)",
+            "Il server ha rifiutato il video ($status)",
             "L'abbonamento consente un solo dispositivo alla volta: chiudi gli altri e riprova.",
         )
         error?.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
@@ -280,7 +289,7 @@ class MoviePlayer(
         )
         error != null && error.errorCode >= PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED ->
             PlaybackState.Failed("Formato non riproducibile", "Prova un'altra versione dalla scheda.")
-        else -> PlaybackState.Failed("Il film non risponde", "Riprova tra poco.")
+        else -> PlaybackState.Failed("Il video non risponde", "Riprova tra poco.")
     }
 
     private companion object {

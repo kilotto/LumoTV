@@ -1,4 +1,4 @@
-package it.michele.lumo.ui.movies
+package it.michele.lumo.ui.posters
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusGroup
@@ -39,7 +39,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import it.michele.lumo.data.xtream.Movie
+import it.michele.lumo.data.catalog.TitleCatalog
+import it.michele.lumo.data.library.WatchProgress
+import it.michele.lumo.data.xtream.Title
+import it.michele.lumo.data.xtream.XtreamError
 import it.michele.lumo.ui.components.LumoButton
 import it.michele.lumo.ui.components.TvRow
 import kotlinx.coroutines.delay
@@ -47,31 +50,37 @@ import kotlinx.coroutines.launch
 
 /** Categorie a sinistra, locandine a destra. ▶ entra nella griglia, ◀ dalla prima colonna torna. */
 @Composable
-fun MoviesScreen(
-    state: MoviesState,
+fun <T : Title> PosterBrowser(
+    catalog: TitleCatalog<T>?,
+    error: XtreamError?,
+    texts: BrowserTexts,
+    categoryId: String,
+    /** Il titolo aperto per ultimo: il focus torna lì. */
+    lastId: Int?,
+    progressOf: (T) -> WatchProgress?,
+    qualityOf: (T) -> String?,
     categoryState: LazyListState,
     gridState: LazyGridState,
     onCategory: (String) -> Unit,
-    onOpen: (Movie) -> Unit,
+    onOpen: (T) -> Unit,
     onLeaveGrid: () -> Unit,
     onReload: () -> Unit,
     onHome: () -> Unit,
 ) {
-    val catalog = state.catalog
     if (catalog == null || catalog.isEmpty) {
-        MoviesMessage(state, onReload, onHome)
+        BrowserMessage(texts, catalog == null && error == null, error, onReload, onHome)
         return
     }
 
-    val movies = state.movies
+    val movies = remember(catalog, categoryId) { catalog.titlesIn(categoryId) }
     val categories = catalog.categories
-    val categoryIndex = categories.indexOfFirst { it.id == state.categoryId }.coerceAtLeast(0)
-    val lastIndex = movies.indexOfFirst { it.id == state.lastMovieId }
+    val categoryIndex = categories.indexOfFirst { it.id == categoryId }.coerceAtLeast(0)
+    val lastIndex = movies.indexOfFirst { it.id == lastId }
 
     val categoryFocus = remember { FocusRequester() }
     val topFocus = remember { FocusRequester() }
     val gridFocus = remember { FocusRequester() }
-    var target by remember(state.categoryId) { mutableIntStateOf(lastIndex.coerceAtLeast(0)) }
+    var target by remember(categoryId) { mutableIntStateOf(lastIndex.coerceAtLeast(0)) }
     var inGrid by remember { mutableStateOf(lastIndex >= 0) }
     var focusedCategory by remember { mutableIntStateOf(categoryIndex) }
     // Primo ◀ sulle categorie: compare l'avviso; il secondo, finché c'è, porta in cima.
@@ -144,7 +153,7 @@ fun MoviesScreen(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 itemsIndexed(categories, key = { _, it -> it.id }) { index, category ->
-                    val selected = category.id == state.categoryId
+                    val selected = category.id == categoryId
                     TvRow(
                         onClick = { focusGrid() },
                         selected = selected,
@@ -203,9 +212,9 @@ fun MoviesScreen(
         ) {
             itemsIndexed(movies, key = { _, it -> it.id }) { index, movie ->
                 PosterCard(
-                    movie = movie,
-                    progress = state.progress[movie.id],
-                    quality = state.qualities[movie.id] ?: remember(movie.id) { catalog.quality(movie) },
+                    item = movie,
+                    progress = progressOf(movie),
+                    quality = qualityOf(movie),
                     onClick = { onOpen(movie) },
                     modifier = (if (index == target) Modifier.focusRequester(gridFocus) else Modifier)
                         .onFocusChanged { if (it.isFocused) target = index }
@@ -245,13 +254,20 @@ fun MoviesScreen(
 private const val COLUMNS = 5
 private const val TOP_HINT_MILLIS = 3_000L
 
+/** Le frasi che cambiano tra Film e Serie. */
+data class BrowserTexts(val loading: String, val empty: String)
+
 @Composable
-private fun MoviesMessage(state: MoviesState, onReload: () -> Unit, onHome: () -> Unit) {
+private fun BrowserMessage(
+    texts: BrowserTexts,
+    loading: Boolean,
+    error: XtreamError?,
+    onReload: () -> Unit,
+    onHome: () -> Unit,
+) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     BackHandler { onHome() }
-    val error = state.error
-    val loading = state.catalog == null && error == null
 
     Column(
         modifier = Modifier.fillMaxSize().padding(horizontal = 58.dp, vertical = 48.dp),
@@ -259,9 +275,9 @@ private fun MoviesMessage(state: MoviesState, onReload: () -> Unit, onHome: () -
     ) {
         Text(
             when {
-                loading -> "Carico i film…"
+                loading -> texts.loading
                 error != null -> error.title
-                else -> "Nessun film disponibile"
+                else -> texts.empty
             },
             style = MaterialTheme.typography.headlineMedium,
         )

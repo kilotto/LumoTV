@@ -64,15 +64,16 @@ Obiettivo: Live con guida TV, Film, Serie, ricerca, Preferiti, Da vedere (separa
 - `ui/AppViewModel.kt` stato dell'app (avvio, login, home)
 - `ui/components/` `TvTextField`, `LumoButton`: usare questi per avere il focus coerente
 - `data/catalog/` catalogo Live e filtro adulti
-- `player/` `LivePlayer` (diretta e Replay) e `MoviePlayer` (film), mai insieme; `PlayerFactory` crea ExoPlayer
+- `player/` `LivePlayer` (diretta e Replay) e `VideoPlayer` (film ed episodi), mai insieme; `PlayerFactory` crea ExoPlayer
 - `ui/login/`, `ui/home/`, `ui/live/` (lista canali, player, Replay), `ui/guide/` (guida TV), `ui/settings/` (Account)
-- `ui/movies/` griglia, scheda e player dei film
-- `data/library/` punto raggiunto nei film (per account)
-- In arrivo: `data/recommend/`, `ui/series|search/`
+- `ui/posters/` griglia con categorie, locandine e pezzi delle schede, comuni a Film e Serie; `ui/video/` player di film ed episodi
+- `ui/movies/`, `ui/series/` stato e scheda di film e serie; `data/catalog/TitleCatalog` catalogo di entrambi
+- `data/library/` punto raggiunto in film ed episodi (per account), `Resume` sceglie da dove riprendere una serie
+- In arrivo: `data/recommend/`, `ui/search/`
 
 ## Tappe
 
-0 basi ✅ · 1 login ✅ · 2 Live e player ✅ (da provare con canali veri) · 3 Guida TV e Replay ✅ · 3b Rifiniture ✅ · 3c Anteprima nella lista canali ✅ · 3d Navigazione ✅ · 4 Film ✅ · 5 Serie · 6 Preferiti, Da vedere, Continua a guardare (Replay compresi) · 6b Nuova Home a righe (come su iPad) · 7 Ricerca · 7b Sottotitoli: impostazioni (dimensione, sfondo…) nelle Impostazioni, e sottotitoli online per i film che non ne hanno (SubDL e OpenSubtitles.com, chiavi inserite nelle Impostazioni, mai nel codice) · 8 Suggeriti · 8b Login con QR · 9 APK firmato · dopo: promemoria dalla guida per i programmi futuri (le notifiche sulla Fire TV potrebbero essere limitate: verificare)
+0 basi ✅ · 1 login ✅ · 2 Live e player ✅ (da provare con canali veri) · 3 Guida TV e Replay ✅ · 3b Rifiniture ✅ · 3c Anteprima nella lista canali ✅ · 3d Navigazione ✅ · 4 Film ✅ · 5 Serie ✅ (da provare con serie vere) · 6 Preferiti, Da vedere, Continua a guardare (Replay compresi) · 6b Nuova Home a righe (come su iPad) · 7 Ricerca · 7b Sottotitoli: impostazioni (dimensione, sfondo…) nelle Impostazioni, e sottotitoli online per i film che non ne hanno (SubDL e OpenSubtitles.com, chiavi inserite nelle Impostazioni, mai nel codice); cast con le foto nelle schede di film e serie, da TMDB (chiave nelle Impostazioni, senza resta il cast scritto), e scegliendo un attore i suoi titoli presenti nel catalogo · 8 Suggeriti · 8b Login con QR · 9 APK firmato · dopo: promemoria dalla guida per i programmi futuri (le notifiche sulla Fire TV potrebbero essere limitate: verificare)
 
 Prima di iniziare ogni tappa si chiede conferma all'utente.
 
@@ -115,6 +116,14 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 - Player: primo OK informazioni, secondo pausa; ◀▶ 10 secondi, riavvolgi/avanti 1 minuto; Menu sceglie audio e sottotitoli; Indietro torna alla scheda. Audio italiano se c'è
 - I sottotitoli di testo li disegna l'app (`Subtitles`), con margine attorno alle parole; quelli a immagine la `PlayerView`
 - Nei film ci si sposta dentro il file (`seekTo`), a differenza del Replay
+
+## Serie
+
+- Griglia, versioni, simili e player come nei Film; prime categorie «Aggiunte di recente» (per ultimo aggiornamento) e «Tutte le serie»
+- Scheda: un solo pulsante che cambia scritta (Guarda, Riprendi, Prossimo, Rivedi), stagioni in riga (il focus le seleziona, entrando si va su quella a schermo), episodi sotto
+- Menu su un episodio: Riproduci dall'inizio, visto/non visto, visti fino a qui
+- A fine episodio avviso di 10 secondi e poi parte il successivo, anche della stagione dopo; OK parte subito, Indietro torna alla scheda. Nei film si torna subito alla scheda
+- Da fare in Tappa 6 se serve: etichette «Completata» e «Nuovi episodi» (non richieste)
 
 ## Guida TV e Replay
 

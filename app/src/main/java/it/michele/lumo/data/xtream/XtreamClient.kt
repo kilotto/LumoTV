@@ -54,6 +54,21 @@ class XtreamClient(
             VodParser.info(it.body.string())
         }
 
+    suspend fun seriesCategories(credentials: XtreamCredentials): List<Category> =
+        fetch(request(credentials, "get_series_categories")) {
+            LiveParser.categories(it.body.byteStream())
+        }
+
+    suspend fun series(credentials: XtreamCredentials): List<Series> =
+        fetch(request(credentials, "get_series")) {
+            SeriesParser.series(it.body.byteStream())
+        }
+
+    suspend fun seriesInfo(credentials: XtreamCredentials, seriesId: Int): SeriesInfo =
+        fetch(request(credentials, "get_series_info", "series_id" to "$seriesId")) {
+            SeriesParser.info(it.body.string())
+        }
+
     /** Programma in onda e successivi. */
     suspend fun shortEpg(credentials: XtreamCredentials, channelId: Int, limit: Int = 4): List<Programme> =
         fetch(request(credentials, "get_short_epg", "stream_id" to "$channelId", "limit" to "$limit")) {

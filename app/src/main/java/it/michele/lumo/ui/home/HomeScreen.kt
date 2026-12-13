@@ -30,7 +30,7 @@ import it.michele.lumo.R
 enum class Section(val title: String, val ready: Boolean) {
     LIVE("TV in diretta", true),
     MOVIES("Film", true),
-    SERIES("Serie TV", false),
+    SERIES("Serie TV", true),
     SETTINGS("Impostazioni", true),
 }
 

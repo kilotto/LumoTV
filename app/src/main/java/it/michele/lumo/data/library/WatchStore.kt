@@ -12,7 +12,7 @@ class WatchStore(context: Context) {
     private val preferences = context.getSharedPreferences("watch_movies", Context.MODE_PRIVATE)
 
     fun load(account: XtreamCredentials): Map<Int, WatchProgress> {
-        val prefix = prefix(account)
+        val prefix = accountPrefix(account)
         return preferences.all.entries.mapNotNull { (key, value) ->
             if (!key.startsWith(prefix)) return@mapNotNull null
             val id = key.removePrefix(prefix).toIntOrNull() ?: return@mapNotNull null
@@ -21,12 +21,13 @@ class WatchStore(context: Context) {
     }
 
     fun save(account: XtreamCredentials, movieId: Int, progress: WatchProgress) {
-        preferences.edit().putString(prefix(account) + movieId, progress.encode()).apply()
+        preferences.edit().putString(accountPrefix(account) + movieId, progress.encode()).apply()
     }
-
-    private fun prefix(account: XtreamCredentials): String =
-        MessageDigest.getInstance("SHA-256")
-            .digest("${account.server}\n${account.username}".toByteArray())
-            .take(8)
-            .joinToString("") { "%02x".format(it) } + ":"
 }
+
+/** Riconosce l'account con un'impronta: nelle chiavi non entrano né server né utente in chiaro. */
+internal fun accountPrefix(account: XtreamCredentials): String =
+    MessageDigest.getInstance("SHA-256")
+        .digest("${account.server}\n${account.username}".toByteArray())
+        .take(8)
+        .joinToString("") { "%02x".format(it) } + ":"
