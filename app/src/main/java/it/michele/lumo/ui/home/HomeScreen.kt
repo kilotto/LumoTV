@@ -44,7 +44,7 @@ fun HomeScreen(focused: Section, onOpen: (Section) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(40.dp, Alignment.CenterVertically),
     ) {
         Image(
-            painterResource(R.drawable.banner),
+            painterResource(R.drawable.logo_lumo),
             contentDescription = "Lumo",
             modifier = Modifier.width(200.dp).clip(RoundedCornerShape(12.dp)),
         )

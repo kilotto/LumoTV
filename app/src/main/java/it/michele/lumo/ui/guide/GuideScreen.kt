@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,7 +55,8 @@ import java.util.Locale
 
 /**
  * Guida di un canale, un giorno alla volta. Sinistra/destra cambiano giorno, OK guarda o rivede,
- * Indietro o Menu chiudono.
+ * Indietro o Menu chiudono. Con [fromFullscreen] (guida aperta dallo schermo intero) non si cambia
+ * giorno: destra chiude e sinistra non fa nulla.
  */
 @Composable
 fun GuideScreen(
@@ -64,6 +66,7 @@ fun GuideScreen(
     onLive: () -> Unit,
     onRetry: () -> Unit,
     onClose: () -> Unit,
+    fromFullscreen: Boolean = false,
 ) {
     val programmes = guide.programmes
     BackHandler { onClose() }
@@ -95,7 +98,7 @@ fun GuideScreen(
                 FocusedButton("Guarda in diretta", onLive)
                 LumoButton("Indietro", onClose)
             }
-            else -> Programmes(guide, programmes, onFocus, onReplay, onLive)
+            else -> Programmes(guide, programmes, onFocus, onReplay, onLive, onClose, fromFullscreen)
         }
     }
 }
@@ -139,6 +142,8 @@ private fun ColumnScope.Programmes(
     onFocus: (Long) -> Unit,
     onReplay: (Programme) -> Unit,
     onLive: () -> Unit,
+    onClose: () -> Unit,
+    fromFullscreen: Boolean,
 ) {
     val now = rememberNow()
     val focused = programmes.firstOrNull { it.start == guide.focus } ?: Guide.initial(programmes, now) ?: return
@@ -160,7 +165,7 @@ private fun ColumnScope.Programmes(
         return
     }
 
-    DayBar(programmes, day, now)
+    DayBar(programmes, day, now, fromFullscreen)
     val targetFocus = remember { FocusRequester() }
     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
         key(day) {
@@ -183,7 +188,11 @@ private fun ColumnScope.Programmes(
                             else -> return@onPreviewKeyEvent false
                         }
                         if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
-                            Guide.moveDay(programmes, focused, step)?.let { onFocus(it.start) }
+                            if (fromFullscreen) {
+                                if (step > 0) onClose()
+                            } else {
+                                Guide.moveDay(programmes, focused, step)?.let { onFocus(it.start) }
+                            }
                         }
                         true
                     },
@@ -226,16 +235,47 @@ private fun ColumnScope.Programmes(
     }
 }
 
+/** I giorni della guida come schede: quello mostrato è pieno, con le frecce se ce ne sono altri. */
 @Composable
-private fun DayBar(programmes: List<Programme>, day: Long, now: Long) {
+private fun DayBar(programmes: List<Programme>, day: Long, now: Long, fromFullscreen: Boolean) {
     val days = Guide.days(programmes)
     val index = days.indexOf(day)
-    Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-        val muted = MaterialTheme.colorScheme.onSurfaceVariant
-        Text(days.getOrNull(index - 1)?.let { "◀ ${dayTitle(it, now)}" }.orEmpty(), Modifier.width(240.dp), color = muted, maxLines = 1)
-        Text(dayTitle(day, now), style = MaterialTheme.typography.titleLarge)
-        Text(days.getOrNull(index + 1)?.let { "${dayTitle(it, now)} ▶" }.orEmpty(), color = muted)
+    // Cinque schede al massimo, con il giorno mostrato il più possibile al centro.
+    val first = (index - 2).coerceAtMost(days.size - 5).coerceAtLeast(0)
+    val colors = MaterialTheme.colorScheme
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!fromFullscreen) Arrow("◀", index > 0)
+        days.drop(first).take(5).forEach { shown ->
+            val selected = shown == day
+            // Dallo schermo intero non si cambia giorno: si vede solo quello mostrato.
+            if (fromFullscreen && !selected) return@forEach
+            Text(
+                dayTitle(shown, now),
+                style = if (selected) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge,
+                color = if (selected) colors.onPrimary else colors.onSurface,
+                maxLines = 1,
+                modifier = Modifier
+                    .background(if (selected) colors.primary else colors.surface, RoundedCornerShape(20.dp))
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+            )
+        }
+        if (!fromFullscreen) Arrow("▶", index < days.lastIndex)
+        Text(
+            if (fromFullscreen) "▶ torna al video" else "◀ ▶ cambia giorno",
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp),
+        )
     }
+}
+
+@Composable
+private fun Arrow(symbol: String, active: Boolean) {
+    Text(
+        symbol,
+        style = MaterialTheme.typography.titleMedium,
+        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+    )
 }
 
 private fun dayTitle(day: Long, now: Long): String {
@@ -245,7 +285,7 @@ private fun dayTitle(day: Long, now: Long): String {
         // Mezzogiorno del giorno accanto, così il cambio d'ora non conta.
         Guide.day(today - 43_200) -> "Ieri"
         Guide.day(today + 129_600) -> "Domani"
-        else -> SimpleDateFormat("EEEE d MMMM", Locale.ITALY).format(Date(day * 1000))
+        else -> SimpleDateFormat("EEE d MMM", Locale.ITALY).format(Date(day * 1000))
             .replaceFirstChar { it.uppercase() }
     }
 }

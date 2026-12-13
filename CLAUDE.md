@@ -35,7 +35,7 @@ Player IPTV con login Xtream Codes per Fire TV. Uso personale; APK passato ad am
 L'abbonamento IPTV consente **un solo stream alla volta**.
 - Un'unica istanza di player in tutta l'app.
 - Prima di aprire un nuovo stream, quello precedente va fermato e rilasciato.
-- Niente anteprime video, precaricamento del canale successivo o verifiche di stream in parallelo.
+- Anteprima video solo dopo un OK, con lo stesso player dello schermo intero. Niente precaricamento del canale successivo né verifiche di stream in parallelo.
 - Rilasciare lo stream quando l'app va in background (tasto Home, standby).
 - I tentativi di riconnessione sono sequenziali, limitati e con attesa.
 
@@ -70,7 +70,17 @@ Obiettivo: Live con guida TV, Film, Serie, ricerca, Preferiti, Da vedere (separa
 
 ## Tappe
 
-0 basi ✅ · 1 login ✅ · 2 Live e player ✅ (da provare con canali veri) · 3 Guida TV e Replay ✅ · 4 Film · 5 Serie · 6 Preferiti, Da vedere, Continua a guardare · 7 Ricerca · 8 Suggeriti · 9 APK firmato
+0 basi ✅ · 1 login ✅ · 2 Live e player ✅ (da provare con canali veri) · 3 Guida TV e Replay ✅ · 3b Rifiniture ✅ · 3c Anteprima nella lista canali ✅ · 3d Navigazione ✅ · 4 Film · 5 Serie · 6 Preferiti, Da vedere, Continua a guardare (Replay compresi) · 6b Nuova Home a righe (come su iPad) · 7 Ricerca · 8 Suggeriti · 8b Login con QR · 9 APK firmato · dopo: promemoria dalla guida per i programmi futuri (le notifiche sulla Fire TV potrebbero essere limitate: verificare)
+
+Prima di iniziare ogni tappa si chiede conferma all'utente.
+
+## Anteprima nella lista canali
+
+- Primo OK su un canale: spariscono le categorie, lista a sinistra e anteprima a destra con le informazioni sotto. OK su un altro canale cambia l'anteprima; secondo OK sullo stesso: schermo intero senza riaprire lo stream (se l'anteprima è in errore, riprova)
+- Indietro: dallo schermo intero torna all'anteprima, poi ferma il video e rimostra le categorie. ◀ nell'anteprima fa come Indietro
+- ▶ va un passo avanti: categorie → canali → anteprima → guida. ▶ su un canale diverso da quello in anteprima cambia anteprima
+- Dopo 5 secondi senza tasti il focus torna sul canale in anteprima
+- `ui/live/LiveArea.kt` possiede player e video: passando tra anteprima e schermo intero cambia solo la dimensione del video. Non ricreare la `PlayerView` né spostarla in un altro punto della composizione
 
 ## Decisioni
 
@@ -81,14 +91,18 @@ Obiettivo: Live con guida TV, Film, Serie, ricerca, Preferiti, Da vedere (separa
 - Suggeriti senza TMDB; eventuale chiave inseribile nelle impostazioni
 - Filtro contenuti per adulti attivo di default
 - L'app si apre sulla Home (TV, Film, Serie, Impostazioni). Il video non parte mai da solo: dopo il tasto Home o lo standby si torna alla lista canali
-- Nel player: su/giù cambiano canale, sinistra apre la lista, OK le informazioni, Indietro torna alla lista
+- Nel player: su/giù cambiano canale, sinistra apre la lista, OK le informazioni, Indietro torna all'anteprima
+- Sulle categorie ◀ non faceva nulla: ora premuto due volte porta alla prima categoria (avviso dopo la prima)
+- Nelle barre informazioni il titolo del programma si mostra sempre per intero; codec, audio e Replay sono etichette sulla riga del canale
+- Ogni riga della lista mostra «Ora: …»; la guida si chiede solo per le righe a schermo, una alla volta
+- Icona e banner sono quelli dell'app Apple, in PNG; la scritta LUMO resta solo dentro l'app (`logo_lumo.xml`)
 
 ## Guida TV e Replay
 
-- Freccia destra o Menu su un canale (lista o player) aprono la guida del canale; nel player sta sopra il video
-- Guida: un giorno alla volta, sinistra/destra cambiano giorno, Indietro o Menu chiudono. Ora e dopo sotto il canale a fuoco e nella barra del player
+- Menu su un canale apre la guida; freccia destra la apre dal player e dal canale già in anteprima. Nel player sta sopra il video
+- Guida: un giorno alla volta, con i giorni come schede in alto; sinistra/destra cambiano giorno, Indietro o Menu chiudono. Aperta dallo schermo intero la chiudono destra, Indietro e Menu; sinistra non fa nulla (lì non si cambia giorno). Ora e dopo sotto il canale a fuoco e nella barra del player
 - OK su un programma passato (in archivio) lo rivede; su quello in onda chiede diretta o dall'inizio; su quelli futuri non fa nulla
-- Nel Replay: OK o play/pausa, sinistra/destra saltano di 1 minuto, Indietro o la fine del programma tornano alla guida
+- Nel Replay: il primo OK mostra le informazioni, il secondo mette in pausa; play/pausa mette in pausa subito. Sinistra/destra saltano di 1 minuto, Indietro o la fine del programma tornano alla guida
 - Formati provati uno alla volta: HLS, TS, `timeshift.php`; l'ora è nel fuso del server
 - I salti riaprono l'archivio da un altro minuto. **Non** spostarsi dentro lo stream (`seekTo`): in HLS resta in attesa per sempre, in TS il server chiude la connessione
 - In HLS non usare `DefaultHlsExtractorFactory` con `FLAG_DETECT_ACCESS_UNITS`/`NON_IDR`: il video va a scatti
@@ -105,6 +119,8 @@ Obiettivo: Live con guida TV, Film, Serie, ricerca, Preferiti, Da vedere (separa
 ## Fire TV di prova
 
 - Modello AFTKRT, Fire OS 8 (Android 11, API 30). Debug ADB via Wi-Fi
+- La home della Fire TV tiene in memoria l'icona della prima installazione: se l'icona cambia, riavvio e `versionCode` non bastano, va disinstallata e reinstallata l'app (solo con l'ok dell'utente: si perde l'accesso)
+- Sulla tastiera Fire TV via ADB «Avanti» è play/pausa (`keyevent 85`), non Invio; la tastiera offre già un QR per scrivere dal telefono
 - La tastiera Fire TV manda un'azione IME anche quando si chiude con Indietro: avanzare di campo solo su `onNext`/`onDone`, mai con `onAny`
 - Se `adb connect` dà "No route to host" ma la porta 5555 risponde, usare un server a parte: `adb -P 5038 connect <ip>:5555`, poi `adb -P 5038 kill-server`
 - Prove senza usare l'abbonamento: `assembleDebug -PprovaSuffix` crea una copia `it.michele.lumo.prova`, da collegare a un server Xtream finto e disinstallare a fine prova
