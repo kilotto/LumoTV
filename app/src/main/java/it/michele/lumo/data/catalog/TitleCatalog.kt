@@ -4,8 +4,8 @@ import it.michele.lumo.data.xtream.Category
 import it.michele.lumo.data.xtream.Title
 
 /**
- * Categorie e titoli (film o serie) da mostrare. Le prime due categorie sono quelle degli aggiunti di
- * recente e di tutti.
+ * Categorie e titoli (film o serie) da mostrare. Le prime categorie sono Preferiti e Da vedere (vedi la
+ * libreria), poi gli aggiunti di recente, i visti (o completate) e tutti.
  * Costruirlo e cercare versioni e simili richiede tempo con cataloghi grandi: mai sul thread principale.
  */
 class TitleCatalog<T : Title> private constructor(
@@ -95,6 +95,9 @@ class TitleCatalog<T : Title> private constructor(
     companion object {
         const val RECENT_ID = "lumo.recent"
         const val ALL_ID = "lumo.all"
+        const val FAVORITES_ID = "lumo.favorites"
+        const val WATCHLIST_ID = "lumo.watchlist"
+        const val WATCHED_ID = "lumo.watched"
         private const val RECENT_LIMIT = 300
         private val QUALITY_ORDER = listOf(null, "SD", "HD", "FHD", "4K")
 
@@ -103,6 +106,7 @@ class TitleCatalog<T : Title> private constructor(
             titles: List<T>,
             recentName: String,
             allName: String,
+            watchedName: String = "Visti",
             hideAdult: Boolean = true,
         ): TitleCatalog<T> {
             val hidden = if (hideAdult) {
@@ -117,7 +121,13 @@ class TitleCatalog<T : Title> private constructor(
                 .sortedByDescending { it.added }
             val used = visible.map { it.categoryId }.toSet()
             return TitleCatalog(
-                categories = listOf(Category(RECENT_ID, recentName), Category(ALL_ID, allName)) +
+                categories = listOf(
+                    Category(FAVORITES_ID, "Preferiti"),
+                    Category(WATCHLIST_ID, "Da vedere"),
+                    Category(RECENT_ID, recentName),
+                    Category(WATCHED_ID, watchedName),
+                    Category(ALL_ID, allName),
+                ) +
                     categories.filter { it.id in used },
                 all = visible,
             )

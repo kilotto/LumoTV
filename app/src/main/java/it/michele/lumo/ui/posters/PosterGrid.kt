@@ -47,6 +47,10 @@ import it.michele.lumo.ui.components.LumoButton
 import it.michele.lumo.ui.components.TvRow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import it.michele.lumo.data.library.SavedList
+import it.michele.lumo.ui.components.Option
+import it.michele.lumo.ui.components.OptionsMenu
+import it.michele.lumo.ui.components.onMenuKey
 
 /** Categorie a sinistra, locandine a destra. ▶ entra nella griglia, ◀ dalla prima colonna torna. */
 @Composable
@@ -66,13 +70,33 @@ fun <T : Title> PosterBrowser(
     onLeaveGrid: () -> Unit,
     onReload: () -> Unit,
     onHome: () -> Unit,
+    /** Numeri dei titoli tra i Preferiti e in Da vedere, dal più recente. */
+    favorites: List<Int>,
+    watchlist: List<Int>,
+    /** Film visti o serie completate. */
+    watched: List<Int>,
+    /** Voci del tasto Menu; il secondo parametro è l'elenco a schermo, se è uno dei due. */
+    optionsOf: (T, SavedList?) -> List<Option>,
 ) {
     if (catalog == null || catalog.isEmpty) {
         BrowserMessage(texts, catalog == null && error == null, error, onReload, onHome)
         return
     }
 
-    val movies = remember(catalog, categoryId) { catalog.titlesIn(categoryId) }
+    val saved = when (categoryId) {
+        TitleCatalog.FAVORITES_ID -> SavedList.FAVORITES
+        TitleCatalog.WATCHLIST_ID -> SavedList.WATCHLIST
+        TitleCatalog.WATCHED_ID -> SavedList.WATCHED
+        else -> null
+    }
+    val movies = remember(catalog, categoryId, favorites, watchlist, watched) {
+        when (saved) {
+            SavedList.FAVORITES -> favorites.mapNotNull(catalog::title)
+            SavedList.WATCHLIST -> watchlist.mapNotNull(catalog::title)
+            SavedList.WATCHED -> watched.mapNotNull(catalog::title)
+            null -> catalog.titlesIn(categoryId)
+        }
+    }
     val categories = catalog.categories
     val categoryIndex = categories.indexOfFirst { it.id == categoryId }.coerceAtLeast(0)
     val lastIndex = movies.indexOfFirst { it.id == lastId }
@@ -81,7 +105,8 @@ fun <T : Title> PosterBrowser(
     val topFocus = remember { FocusRequester() }
     val gridFocus = remember { FocusRequester() }
     var target by remember(categoryId) { mutableIntStateOf(lastIndex.coerceAtLeast(0)) }
-    var inGrid by remember { mutableStateOf(lastIndex >= 0) }
+    var inGrid by remember { mutableStateOf(lastId != null && movies.isNotEmpty()) }
+    var menu by remember { mutableStateOf<Pair<T, List<Option>>?>(null) }
     var focusedCategory by remember { mutableIntStateOf(categoryIndex) }
     // Primo ◀ sulle categorie: compare l'avviso; il secondo, finché c'è, porta in cima.
     var topArmed by remember { mutableStateOf(false) }
@@ -113,6 +138,31 @@ fun <T : Title> PosterBrowser(
     LaunchedEffect(Unit) {
         withFrameNanos { }
         if (inGrid) focusGrid() else focusCategory()
+    }
+
+    // La voce scelta può togliere il titolo dall'elenco: il focus si sposta prima sul vicino, così
+    // non finisce perso (o su un'altra categoria) quando la locandina sparisce.
+    fun choose(movie: T, option: Option) = scope.launch {
+        val index = movies.indexOfFirst { it.id == movie.id }
+        val neighbor = movies.getOrNull(index + 1) ?: movies.getOrNull(index - 1)
+        when {
+            !option.removes || index < 0 -> option.action()
+            neighbor == null -> {
+                focusCategory().join()
+                option.action()
+            }
+            else -> {
+                target = movies.indexOf(neighbor)
+                withFrameNanos { }
+                focusGrid().join()
+                option.action()
+                // Il vicino può essere scalato di un posto.
+                target = minOf(index, movies.size - 2)
+            }
+        }
+    }
+    menu?.let { (movie, options) ->
+        OptionsMenu(movie.name, options, onChoose = { choose(movie, it) }, onClose = { menu = null })
     }
     // Indietro: dalle locandine alle categorie, dalle categorie alla Home.
     BackHandler { if (inGrid) focusCategory() else onHome() }
@@ -192,7 +242,17 @@ fun <T : Title> PosterBrowser(
                 )
             }
         }
-        LazyVerticalGrid(
+        if (movies.isEmpty()) {
+            Text(
+                when (saved) {
+                    SavedList.FAVORITES -> "Ancora nessun preferito. Premi ☰ su una locandina per aggiungerne uno."
+                    SavedList.WATCHLIST -> "Non c'è niente da vedere. Premi ☰ su una locandina per aggiungere un titolo."
+                    SavedList.WATCHED -> texts.nothingWatched
+                    null -> texts.empty
+                },
+                modifier = Modifier.weight(1f).padding(start = 28.dp, top = 24.dp),
+            )
+        } else LazyVerticalGrid(
             columns = GridCells.Fixed(COLUMNS),
             state = gridState,
             modifier = Modifier
@@ -216,8 +276,14 @@ fun <T : Title> PosterBrowser(
                     progress = progressOf(movie),
                     quality = qualityOf(movie),
                     onClick = { onOpen(movie) },
+                    mark = when (movie.id) {
+                        in favorites -> SavedList.FAVORITES
+                        in watchlist -> SavedList.WATCHLIST
+                        else -> null
+                    },
                     modifier = (if (index == target) Modifier.focusRequester(gridFocus) else Modifier)
                         .onFocusChanged { if (it.isFocused) target = index }
+                        .onMenuKey { menu = movie to optionsOf(movie, saved) }
                         .onPreviewKeyEvent { event ->
                             val down = event.type == KeyEventType.KeyDown
                             when (event.key) {
@@ -255,7 +321,7 @@ private const val COLUMNS = 5
 private const val TOP_HINT_MILLIS = 3_000L
 
 /** Le frasi che cambiano tra Film e Serie. */
-data class BrowserTexts(val loading: String, val empty: String)
+data class BrowserTexts(val loading: String, val empty: String, val nothingWatched: String)
 
 @Composable
 private fun BrowserMessage(

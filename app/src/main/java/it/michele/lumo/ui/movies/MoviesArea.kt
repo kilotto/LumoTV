@@ -11,6 +11,10 @@ import it.michele.lumo.ui.posters.BrowserTexts
 import it.michele.lumo.ui.posters.PosterBrowser
 import it.michele.lumo.ui.video.PlayingVideo
 import it.michele.lumo.ui.video.VideoPlayerScreen
+import it.michele.lumo.data.library.Saved
+import it.michele.lumo.data.library.SavedKind
+import it.michele.lumo.data.library.SavedList
+import it.michele.lumo.ui.library.SavedActions
 
 /** La sezione Film: griglia, scheda e player. Lo scorrimento della griglia resta qui tra l'una e l'altra. */
 @Composable
@@ -18,6 +22,12 @@ fun MoviesArea(
     credentials: XtreamCredentials,
     state: MoviesState,
     viewModel: MoviesViewModel,
+    actions: SavedActions,
+    onWatched: (movieId: Int, positionMillis: Long, durationMillis: Long) -> Unit,
+    /** La scheda è stata aperta dalla Home: chiudendola si torna lì. */
+    fromHome: Boolean,
+    /** Il film è partito direttamente dalla Home: chiudendo il player si torna lì. */
+    direct: Boolean,
     onHome: () -> Unit,
 ) {
     val categories = state.catalog?.categories.orEmpty()
@@ -37,8 +47,11 @@ fun MoviesArea(
                 startMillis = playing.startMillis,
                 durationMillis = playing.durationMillis,
             ),
-            onProgress = { id, position, duration -> viewModel.saveProgress(id.toInt(), position, duration) },
-            onExit = viewModel::stopPlaying,
+            onProgress = { id, position, duration ->
+                viewModel.saveProgress(id.toInt(), position, duration)
+                onWatched(id.toInt(), position, duration)
+            },
+            onExit = { if (direct) onHome() else viewModel.stopPlaying() },
         )
         detail != null && state.catalog != null -> key(detail.movie.id) {
             MovieDetailScreen(
@@ -46,16 +59,21 @@ fun MoviesArea(
                 catalog = state.catalog,
                 progress = state.progress[detail.movie.id],
                 qualities = state.qualities,
+                actions = actions,
                 onPlay = viewModel::play,
                 onOpen = viewModel::openRelated,
                 onRetry = viewModel::loadDetail,
-                onBack = viewModel::closeDetail,
+                onBack = { if (fromHome && state.details.size == 1) onHome() else viewModel.closeDetail() },
             )
         }
         else -> PosterBrowser(
             catalog = state.catalog,
             error = state.error,
-            texts = BrowserTexts("Carico i film…", "Nessun film disponibile"),
+            texts = BrowserTexts(
+                "Carico i film…",
+                "Nessun film disponibile",
+                "Ancora nessun film visto. Ci finisce quello che guardi fino in fondo, o che segni con ☰.",
+            ),
             categoryId = state.categoryId,
             lastId = state.lastMovieId,
             progressOf = { state.progress[it.id] },
@@ -67,6 +85,10 @@ fun MoviesArea(
             onLeaveGrid = viewModel::forgetMovie,
             onReload = viewModel::reload,
             onHome = onHome,
+            favorites = actions.library.ids(SavedList.FAVORITES, SavedKind.MOVIE),
+            watchlist = actions.library.ids(SavedList.WATCHLIST, SavedKind.MOVIE),
+            watched = actions.library.ids(SavedList.WATCHED, SavedKind.MOVIE),
+            optionsOf = { movie, from -> actions.options(Saved(SavedKind.MOVIE, movie.id), from) },
         )
     }
 }

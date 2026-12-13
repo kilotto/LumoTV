@@ -44,7 +44,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
@@ -56,6 +55,8 @@ import it.michele.lumo.data.library.WatchProgress
 import it.michele.lumo.data.xtream.Episode
 import it.michele.lumo.data.xtream.Series
 import it.michele.lumo.ui.components.LumoButton
+import it.michele.lumo.ui.components.Option
+import it.michele.lumo.ui.components.OptionsMenu
 import it.michele.lumo.ui.components.ProgressLine
 import it.michele.lumo.ui.components.TvRow
 import it.michele.lumo.ui.movies.length
@@ -66,6 +67,10 @@ import it.michele.lumo.ui.posters.Shelf
 import it.michele.lumo.ui.posters.timecode
 import java.util.Locale
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.FlowRow
+import it.michele.lumo.data.library.Saved
+import it.michele.lumo.data.library.SavedKind
+import it.michele.lumo.ui.library.SavedActions
 
 /**
  * Scheda della serie: informazioni e pulsante per riprendere, le stagioni in riga, gli episodi e
@@ -77,6 +82,7 @@ fun SeriesDetailScreen(
     catalog: TitleCatalog<Series>,
     progress: Map<String, WatchProgress>,
     lastEpisode: String?,
+    actions: SavedActions,
     onSeason: (Int) -> Unit,
     onPlay: (Episode, fromStart: Boolean, fromList: Boolean) -> Unit,
     onMarkWatched: (Episode, upToHere: Boolean) -> Unit,
@@ -87,6 +93,8 @@ fun SeriesDetailScreen(
 ) {
     val series = detail.series
     val info = detail.info
+    val options = { other: Series -> actions.options(Saved(SavedKind.SERIES, other.id)) }
+    val mark = { other: Series -> actions.mark(Saved(SavedKind.SERIES, other.id)) }
     val seasons = remember(info) { info?.seasons.orEmpty() }
     val season = detail.season ?: seasons.firstOrNull()
     val episodes = remember(info, season) { info?.episodes.orEmpty().filter { it.season == season } }
@@ -141,6 +149,7 @@ fun SeriesDetailScreen(
                     catalog = catalog,
                     progress = progress,
                     lastEpisode = lastEpisode,
+                    actions = actions,
                     mainFocus = mainFocus,
                     onPlay = onPlay,
                     onRetry = onRetry,
@@ -198,24 +207,29 @@ fun SeriesDetailScreen(
             }
             if (detail.versions.isNotEmpty()) {
                 item(key = "versions") {
-                    Shelf("Altre versioni", detail.versions, returningRelated.takeIf { inVersions }, relatedFocus, onOpen, catalog::quality)
+                    Shelf("Altre versioni", detail.versions, returningRelated.takeIf { inVersions }, relatedFocus, onOpen, catalog::quality, options, mark)
                 }
             }
             if (detail.similar.isNotEmpty()) {
                 item(key = "similar") {
-                    Shelf("Potrebbe piacerti anche", detail.similar, returningRelated.takeIf { inSimilar }, relatedFocus, onOpen, catalog::quality)
+                    Shelf("Potrebbe piacerti anche", detail.similar, returningRelated.takeIf { inSimilar }, relatedFocus, onOpen, catalog::quality, options, mark)
                 }
             }
         }
     }
 
     menu?.let { episode ->
-        EpisodeMenu(
+        val watched = progress[episode.id]?.finished == true
+        OptionsMenu(
             title = "E${episode.number} · ${EpisodeTitles.clean(episode.name, series.name, episode.number)}",
-            watched = progress[episode.id]?.finished == true,
-            onPlayFromStart = { onPlay(episode, true, true) },
-            onToggle = { watched -> if (watched) onMarkWatched(episode, false) else onMarkUnwatched(episode) },
-            onWatchedUpToHere = { onMarkWatched(episode, true) },
+            options = listOfNotNull(
+                Option("Riproduci dall'inizio") { onPlay(episode, true, true) },
+                Option(if (watched) "Segna come non visto" else "Segna come visto") {
+                    if (watched) onMarkUnwatched(episode) else onMarkWatched(episode, false)
+                },
+                if (watched) null else Option("Segna come visti fino a qui") { onMarkWatched(episode, true) },
+            ),
+            onChoose = { it.action() },
             onClose = { menu = null },
         )
     }
@@ -227,6 +241,7 @@ private fun Header(
     catalog: TitleCatalog<Series>,
     progress: Map<String, WatchProgress>,
     lastEpisode: String?,
+    actions: SavedActions,
     mainFocus: FocusRequester,
     onPlay: (Episode, fromStart: Boolean, fromList: Boolean) -> Unit,
     onRetry: () -> Unit,
@@ -235,6 +250,7 @@ private fun Header(
 ) {
     val series = detail.series
     val info = detail.info
+    val saved = Saved(SavedKind.SERIES, series.id)
     val (title, titleYear) = remember(series.name) { MovieTitles.split(series.name) }
     val resume = remember(info, progress, lastEpisode) {
         Resume.of(info?.episodes.orEmpty(), progress, lastEpisode)
@@ -263,9 +279,10 @@ private fun Header(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Row(
+            FlowRow(
                 Modifier.focusGroup().onFocusChanged { if (it.hasFocus) onFocused() },
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 // Sempre lo stesso pulsante, cambia solo la scritta: il focus non si perde.
                 LumoButton(
@@ -287,9 +304,11 @@ private fun Header(
                 if (resume?.kind == Resume.Kind.CONTINUE) {
                     LumoButton("Dall'inizio", { onPlay(resume.episode, true, false) })
                 }
+                LumoButton(if (actions.isFavorite(saved)) "♥ Preferito" else "♡ Preferiti", { actions.toggleFavorite(saved) })
+                LumoButton(if (actions.inWatchlist(saved)) "✓ Da vedere" else "+ Da vedere", { actions.toggleWatchlist(saved) })
             }
-            val saved = resume?.let { progress[it.episode.id] }
-            if (saved?.resumable == true) ProgressLine(saved.fraction, Modifier.width(240.dp))
+            val point = resume?.let { progress[it.episode.id] }
+            if (point?.resumable == true) ProgressLine(point.fraction, Modifier.width(240.dp))
             when {
                 info != null -> {
                     (info.plot ?: series.plot)?.let {
@@ -361,60 +380,6 @@ private fun EpisodeRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-            }
-        }
-    }
-}
-
-/** Azioni su un episodio. Indietro o Menu chiudono e il focus torna sull'episodio. */
-@Composable
-private fun EpisodeMenu(
-    title: String,
-    watched: Boolean,
-    onPlayFromStart: () -> Unit,
-    onToggle: (watched: Boolean) -> Unit,
-    onWatchedUpToHere: () -> Unit,
-    onClose: () -> Unit,
-) {
-    val focus = remember { FocusRequester() }
-    // La voce non deve cambiare scritta mentre il menu si chiude.
-    val wasWatched = remember { watched }
-    Dialog(onDismissRequest = onClose) {
-        LaunchedEffect(Unit) {
-            withFrameNanos { }
-            focus.requestFocus()
-        }
-        Column(
-            Modifier
-                .width(360.dp)
-                .background(MaterialTheme.colorScheme.background, RoundedCornerShape(12.dp))
-                .onPreviewKeyEvent { event ->
-                    if (event.key != Key.Menu) return@onPreviewKeyEvent false
-                    if (event.type == KeyEventType.KeyDown) onClose()
-                    true
-                }
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
-            fun choose(action: () -> Unit) {
-                onClose()
-                action()
-            }
-            TvRow(onClick = { choose(onPlayFromStart) }, modifier = Modifier.focusRequester(focus)) {
-                Text("Riproduci dall'inizio")
-            }
-            TvRow(onClick = { choose { onToggle(!wasWatched) } }) {
-                Text(if (wasWatched) "Segna come non visto" else "Segna come visto")
-            }
-            if (!wasWatched) {
-                TvRow(onClick = { choose(onWatchedUpToHere) }) { Text("Segna come visti fino a qui") }
             }
         }
     }

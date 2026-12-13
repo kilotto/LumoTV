@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -42,7 +41,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
 /**
- * Elenco dei canali con numero e logo. [targetIndex] è la riga a cui va [targetFocus].
+ * Elenco dei canali con il logo. [targetIndex] è la riga a cui va [targetFocus].
  * Sotto ogni canale compare il programma in onda; per quello a fuoco anche il successivo.
  */
 @Composable
@@ -58,6 +57,10 @@ fun ChannelList(
     loadEpg: suspend (Int) -> Unit = {},
     onFocus: (Int) -> Unit = {},
     showReplayMark: Boolean = true,
+    favorites: List<Int> = emptyList(),
+    onLongSelect: ((Int) -> Unit)? = null,
+    /** Canale che si sta spostando con su e giù. */
+    movingId: Int? = null,
 ) {
     var focusedId by remember { mutableStateOf<Int?>(null) }
     val now = rememberNow()
@@ -78,9 +81,10 @@ fun ChannelList(
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        itemsIndexed(channels) { index, channel ->
+        itemsIndexed(channels, key = { _, it -> it.id }) { index, channel ->
             TvRow(
                 onClick = { onSelect(index) },
+                onLongClick = onLongSelect?.let { { it(index) } },
                 selected = channel.id == selectedId,
                 modifier = (if (index == targetIndex) Modifier.focusRequester(targetFocus) else Modifier)
                     .onFocusChanged {
@@ -90,11 +94,6 @@ fun ChannelList(
                         }
                     },
             ) {
-                Text(
-                    if (channel.number > 0) channel.number.toString() else "",
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.widthIn(min = 40.dp),
-                )
                 ChannelLogo(channel)
                 // Altezza fissa: la guida che arriva non deve spostare le righe.
                 Column(Modifier.weight(1f).height(40.dp), verticalArrangement = Arrangement.Center) {
@@ -109,6 +108,8 @@ fun ChannelList(
                         )
                     }
                 }
+                if (channel.id == movingId) Text("▲▼  OK conferma", style = MaterialTheme.typography.labelMedium)
+                if (channel.id in favorites) Text("♥", style = MaterialTheme.typography.labelSmall)
                 if (showReplayMark && channel.hasArchive) Text("Replay", style = MaterialTheme.typography.labelSmall)
             }
         }

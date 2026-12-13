@@ -52,6 +52,7 @@ import it.michele.lumo.ui.components.ProgressLine
 import it.michele.lumo.ui.components.clockTime
 import java.util.TimeZone
 import kotlinx.coroutines.delay
+import androidx.compose.runtime.rememberUpdatedState
 
 /**
  * Replay a tutto schermo. OK o play/pausa mette in pausa, sinistra/destra e i tasti di
@@ -64,14 +65,20 @@ fun ReplayScreen(
     serverTimeZone: String?,
     onExit: () -> Unit,
     onStop: () -> Unit,
+    /** Il punto raggiunto, per "Continua a guardare". */
+    onProgress: (positionMillis: Long, finished: Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var live by remember { mutableStateOf<LivePlayer?>(null) }
+    val save by rememberUpdatedState(onProgress)
+    // Arrivati in fondo il player si ferma e la sua posizione non dice più nulla.
+    var finished by remember { mutableStateOf(false) }
     LifecycleStartEffect(credentials) {
         val player = LivePlayer(context.applicationContext, credentials, scope)
         live = player
         onStopOrDispose {
+            if (!finished) save(player.positionMillis(), false)
             player.release()
             live = null
         }
@@ -85,6 +92,7 @@ fun ReplayScreen(
             programme.start,
             programme.stop,
             serverTimeZone?.let { TimeZone.getTimeZone(it) } ?: TimeZone.getDefault(),
+            replay.startMillis,
         )
     }
     // Un attimo di attesa: se si arriva dalla diretta il server deve liberare la connessione.
@@ -98,16 +106,24 @@ fun ReplayScreen(
     val seekFlow = live?.seekTarget
     val seekTarget = if (seekFlow != null) seekFlow.collectAsStateWithLifecycle().value else null
 
-    var position by remember { mutableLongStateOf(0L) }
+    fun finish() {
+        finished = true
+        save(request.durationMillis, true)
+        onExit()
+    }
+    var position by remember { mutableLongStateOf(replay.startMillis) }
     LaunchedEffect(live) {
+        var ticks = 0
         while (true) {
             delay(500)
             position = live?.positionMillis() ?: position
+            // Ogni tanto si salva anche durante la visione, nel caso l'app venga chiusa.
+            if (live != null && ++ticks % SAVE_TICKS == 0) save(position, false)
             // Se il server continua oltre il programma, ci si ferma qui.
-            if (position > request.durationMillis + OVERRUN_MILLIS) onExit()
+            if (position > request.durationMillis + OVERRUN_MILLIS) finish()
         }
     }
-    LaunchedEffect(playback) { if (playback == PlaybackState.Finished) onExit() }
+    LaunchedEffect(playback) { if (playback == PlaybackState.Finished) finish() }
 
     var infoRequest by remember { mutableIntStateOf(0) }
     var infoVisible by remember { mutableStateOf(true) }
@@ -230,3 +246,4 @@ private val SEEK_KEYS = setOf(Key.DirectionLeft, Key.DirectionRight, Key.MediaRe
 private const val SETTLE_MILLIS = 600L
 private const val INFO_MILLIS = 4_000L
 private const val OVERRUN_MILLIS = 60_000L
+private const val SAVE_TICKS = 20

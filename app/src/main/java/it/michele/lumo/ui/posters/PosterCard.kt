@@ -1,6 +1,12 @@
 package it.michele.lumo.ui.posters
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Path
+import it.michele.lumo.data.library.SavedList
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,7 +36,7 @@ import it.michele.lumo.data.xtream.Title
 import it.michele.lumo.ui.components.ProgressLine
 import java.util.Locale
 
-/** Locandina con titolo. Con il focus ha il bordo avorio e si ingrandisce. */
+/** Locandina con titolo. */
 @Composable
 fun PosterCard(
     item: Title,
@@ -41,13 +47,51 @@ fun PosterCard(
     quality: String? = null,
     captionStyle: TextStyle = MaterialTheme.typography.labelSmall,
     captionGap: Dp = 8.dp,
+    /** Cuore se è tra i preferiti, segnalibro se è da vedere. */
+    mark: SavedList? = null,
+) {
+    PosterTile(
+        name = item.name,
+        image = item.icon,
+        onClick = onClick,
+        modifier = modifier,
+        rating = item.rating,
+        quality = quality,
+        progress = progress,
+        mark = mark,
+        captionStyle = captionStyle,
+        captionGap = captionGap,
+    )
+}
+
+/**
+ * Riquadro con immagine e titolo sotto. Con il focus ha il bordo avorio e si ingrandisce.
+ * [logo]: l'immagine è un logo di canale, che si mostra intero.
+ */
+@Composable
+fun PosterTile(
+    name: String,
+    image: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    rating: Double = 0.0,
+    quality: String? = null,
+    progress: WatchProgress? = null,
+    mark: SavedList? = null,
+    logo: Boolean = false,
+    aspect: Float = 2f / 3f,
+    captionStyle: TextStyle = MaterialTheme.typography.labelSmall,
+    captionGap: Dp = 8.dp,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(8.dp)
     Column {
         Surface(
             onClick = onClick,
-            modifier = modifier.fillMaxWidth().aspectRatio(2f / 3f),
+            onLongClick = onLongClick,
+            modifier = modifier.fillMaxWidth().aspectRatio(aspect),
             shape = ClickableSurfaceDefaults.shape(shape),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
             border = ClickableSurfaceDefaults.border(
@@ -63,15 +107,19 @@ fun PosterCard(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 // Sotto l'immagine: si vede se la locandina manca o non si carica.
                 Text(
-                    item.name,
+                    name,
                     modifier = Modifier.padding(8.dp),
                     style = MaterialTheme.typography.labelMedium,
                     textAlign = TextAlign.Center,
                     maxLines = 4,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (item.icon != null) {
-                    AsyncImage(item.icon, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                if (image != null && logo) {
+                    // Fondo chiaro e pieno: copre la scritta e fa vedere i loghi scuri.
+                    Box(Modifier.fillMaxSize().background(colors.surface).background(Color(0x33FFFFFF)))
+                    AsyncImage(image, null, Modifier.fillMaxSize().padding(12.dp), contentScale = ContentScale.Fit)
+                } else if (image != null) {
+                    AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 }
                 if (quality != null) {
                     Text(
@@ -83,9 +131,10 @@ fun PosterCard(
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
-                if (item.rating > 0) {
+                if (mark != null) SavedMark(mark, Modifier.align(Alignment.TopEnd).padding(6.dp))
+                if (rating > 0) {
                     Text(
-                        "★ " + String.format(Locale.ITALY, "%.1f", item.rating),
+                        "★ " + String.format(Locale.ITALY, "%.1f", rating),
                         style = MaterialTheme.typography.labelSmall,
                         // Fondo scuro: la locandina sotto può essere di qualsiasi colore.
                         color = Color.White,
@@ -98,12 +147,14 @@ fun PosterCard(
                 }
                 if (progress?.finished == true) {
                     Text(
-                        "Visto",
-                        style = MaterialTheme.typography.labelSmall,
+                        "✓",
+                        style = MaterialTheme.typography.labelMedium,
                         color = colors.onPrimary,
-                        modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
-                            .background(colors.primary, RoundedCornerShape(4.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)
+                            .size(22.dp)
+                            .background(colors.primary, CircleShape)
+                            .wrapContentHeight(),
                     )
                 } else if (progress?.resumable == true) {
                     ProgressLine(progress.fraction, Modifier.align(Alignment.BottomCenter).fillMaxWidth())
@@ -111,11 +162,46 @@ fun PosterCard(
             }
         }
         Text(
-            item.name,
+            name,
             modifier = Modifier.padding(top = captionGap),
             style = captionStyle,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        if (subtitle != null) {
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** Il segno sulla locandina, come nella versione Apple. */
+@Composable
+private fun SavedMark(mark: SavedList, modifier: Modifier = Modifier) {
+    val ivory = MaterialTheme.colorScheme.primary
+    Canvas(
+        modifier.size(24.dp).background(Color(0xCC08161F), CircleShape).padding(6.dp),
+    ) {
+        val w = size.width
+        val h = size.height
+        val shape = Path()
+        if (mark == SavedList.FAVORITES) {
+            shape.moveTo(w / 2, h * 0.95f)
+            shape.cubicTo(-w * 0.35f, h * 0.45f, w * 0.15f, -h * 0.2f, w / 2, h * 0.27f)
+            shape.cubicTo(w * 0.85f, -h * 0.2f, w * 1.35f, h * 0.45f, w / 2, h * 0.95f)
+        } else {
+            shape.moveTo(w * 0.15f, 0f)
+            shape.lineTo(w * 0.85f, 0f)
+            shape.lineTo(w * 0.85f, h)
+            shape.lineTo(w / 2, h * 0.68f)
+            shape.lineTo(w * 0.15f, h)
+        }
+        shape.close()
+        drawPath(shape, if (mark == SavedList.FAVORITES) Color(0xFFE5484D) else ivory)
     }
 }

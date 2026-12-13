@@ -71,13 +71,15 @@ class SeriesViewModel(application: Application) : AndroidViewModel(application) 
     private var credentials: XtreamCredentials? = null
     private var job: Job? = null
     private var detailJob: Job? = null
+    /** Serie ed episodio da avviare appena arrivano i dettagli (da "Continua a guardare"). */
+    private var autoPlay: Pair<Int, String>? = null
 
     private val _state = MutableStateFlow(SeriesState())
     val state: StateFlow<SeriesState> = _state.asStateFlow()
 
-    /** Scarica il catalogo una volta per account. */
-    fun load(account: XtreamCredentials) {
-        if (account == credentials) return
+    /** Scarica il catalogo una volta per account. Restituisce lo scaricamento, per chi vuole aspettarlo. */
+    fun load(account: XtreamCredentials): Job? {
+        if (account == credentials) return job
         credentials = account
         detailJob?.cancel()
         _state.value = SeriesState(
@@ -86,6 +88,20 @@ class SeriesViewModel(application: Application) : AndroidViewModel(application) 
             lastEpisodes = store.lastEpisodes(account),
         )
         reload()
+        return job
+    }
+
+    /** Chiude schede e player rimasti aperti da una visita precedente. */
+    fun closeAll() {
+        detailJob?.cancel()
+        autoPlay = null
+        _state.update { it.copy(details = emptyList(), playing = null) }
+    }
+
+    /** Apre la scheda e, quando ci sono gli episodi, parte da [episodeId]. */
+    fun openAndPlay(series: Series, episodeId: String) {
+        open(series)
+        autoPlay = series.id to episodeId
     }
 
     fun reload() {
@@ -99,7 +115,7 @@ class SeriesViewModel(application: Application) : AndroidViewModel(application) 
                 val categories = client.seriesCategories(account)
                 val series = client.series(account)
                 val catalog = withContext(Dispatchers.Default) {
-                    TitleCatalog.build(categories, series, "Aggiunte di recente", "Tutte le serie")
+                    TitleCatalog.build(categories, series, "Aggiunte di recente", "Tutte le serie", "Completate")
                 }
                 _state.update { state ->
                     val known = catalog.categories.any { it.id == state.categoryId }
@@ -118,7 +134,8 @@ class SeriesViewModel(application: Application) : AndroidViewModel(application) 
 
     /** Apre la scheda dalla griglia. */
     fun open(series: Series) {
-        _state.update { it.copy(lastSeriesId = series.id, details = listOf(SeriesDetail(series))) }
+        autoPlay = null
+        _state.update { it.copy(lastSeriesId = series.id, details = listOf(SeriesDetail(series)), playing = null) }
         loadDetail()
     }
 
@@ -163,6 +180,9 @@ class SeriesViewModel(application: Application) : AndroidViewModel(application) 
                 val state = _state.value
                 val resume = Resume.of(info.episodes, state.progress, state.lastEpisodes[series.id])
                 updateDetail(series.id) { it.copy(info = info, season = resume?.episode?.season) }
+                val wanted = autoPlay?.takeIf { it.first == series.id }?.second
+                autoPlay = null
+                info.episodes.firstOrNull { it.id == wanted }?.let { play(it, fromStart = false, fromList = false) }
             } catch (e: XtreamError) {
                 updateDetail(series.id) { it.copy(error = e) }
             }
@@ -199,11 +219,13 @@ class SeriesViewModel(application: Application) : AndroidViewModel(application) 
 
     fun stopPlaying() = _state.update { it.copy(playing = null) }
 
-    fun saveProgress(episodeId: String, positionMillis: Long, durationMillis: Long) {
+    /** false se non c'era niente da salvare. */
+    fun saveProgress(episodeId: String, positionMillis: Long, durationMillis: Long): Boolean {
         // Uscire subito (per errore o per curiosità) non cancella il punto di prima.
-        if (positionMillis < WatchProgress.MIN_MILLIS || durationMillis <= 0) return
+        if (positionMillis < WatchProgress.MIN_MILLIS || durationMillis <= 0) return false
         val value = WatchProgress(positionMillis.coerceAtMost(durationMillis), durationMillis)
         record(listOf(episodeId), value)
+        return true
     }
 
     /** Segna a mano. Con [upToHere] anche tutti quelli che lo precedono. */
