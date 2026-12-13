@@ -64,13 +64,15 @@ Obiettivo: Live con guida TV, Film, Serie, ricerca, Preferiti, Da vedere (separa
 - `ui/AppViewModel.kt` stato dell'app (avvio, login, home)
 - `ui/components/` `TvTextField`, `LumoButton`: usare questi per avere il focus coerente
 - `data/catalog/` catalogo Live e filtro adulti
-- `player/` `LivePlayer` (unico player, una connessione) e tentativi di riconnessione
+- `player/` `LivePlayer` (diretta e Replay) e `MoviePlayer` (film), mai insieme; `PlayerFactory` crea ExoPlayer
 - `ui/login/`, `ui/home/`, `ui/live/` (lista canali, player, Replay), `ui/guide/` (guida TV), `ui/settings/` (Account)
-- In arrivo: `data/library|recommend/`, `ui/movies|series|search/`
+- `ui/movies/` griglia, scheda e player dei film
+- `data/library/` punto raggiunto nei film (per account)
+- In arrivo: `data/recommend/`, `ui/series|search/`
 
 ## Tappe
 
-0 basi ✅ · 1 login ✅ · 2 Live e player ✅ (da provare con canali veri) · 3 Guida TV e Replay ✅ · 3b Rifiniture ✅ · 3c Anteprima nella lista canali ✅ · 3d Navigazione ✅ · 4 Film · 5 Serie · 6 Preferiti, Da vedere, Continua a guardare (Replay compresi) · 6b Nuova Home a righe (come su iPad) · 7 Ricerca · 8 Suggeriti · 8b Login con QR · 9 APK firmato · dopo: promemoria dalla guida per i programmi futuri (le notifiche sulla Fire TV potrebbero essere limitate: verificare)
+0 basi ✅ · 1 login ✅ · 2 Live e player ✅ (da provare con canali veri) · 3 Guida TV e Replay ✅ · 3b Rifiniture ✅ · 3c Anteprima nella lista canali ✅ · 3d Navigazione ✅ · 4 Film ✅ · 5 Serie · 6 Preferiti, Da vedere, Continua a guardare (Replay compresi) · 6b Nuova Home a righe (come su iPad) · 7 Ricerca · 7b Sottotitoli: impostazioni (dimensione, sfondo…) nelle Impostazioni, e sottotitoli online per i film che non ne hanno (SubDL e OpenSubtitles.com, chiavi inserite nelle Impostazioni, mai nel codice) · 8 Suggeriti · 8b Login con QR · 9 APK firmato · dopo: promemoria dalla guida per i programmi futuri (le notifiche sulla Fire TV potrebbero essere limitate: verificare)
 
 Prima di iniziare ogni tappa si chiede conferma all'utente.
 
@@ -97,6 +99,23 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 - Ogni riga della lista mostra «Ora: …»; la guida si chiede solo per le righe a schermo, una alla volta
 - Icona e banner sono quelli dell'app Apple, in PNG; la scritta LUMO resta solo dentro l'app (`logo_lumo.xml`)
 
+## Interfaccia (vale anche per le Serie)
+
+- Niente righe di aiuto sui tasti sopra le liste: sono ridondanti
+- Sulle locandine: voto in basso a sinistra, qualità in alto a sinistra, come nella versione Apple; sotto solo il titolo
+- Nelle righe della scheda il titolo è più grande e staccato dalla copertina
+- Tornando alle categorie la griglia ricomincia dal primo elemento
+
+## Film
+
+- Categorie a sinistra e griglia di locandine (5 colonne), con il voto sulla locandina. Niente righe di aiuto sui tasti sopra le categorie. Tornando alle categorie la griglia ricomincia dal primo film; solo chiudendo la scheda si ritrova il film aperto. Prime categorie: «Aggiunti di recente» (300, una versione per titolo) e «Tutti i film»; ordine sempre dal più recente
+- Scheda: informazioni, Riproduci oppure Riprendi/Dall'inizio, «Altre versioni» e «Potrebbe piacerti anche» (senza TMDB, come nella versione Apple)
+- Etichetta di qualità in alto a sinistra sulle locandine: dal titolo o dalla categoria, oppure dalla risoluzione quando si legge la scheda (molti film del fornitore non la indicano). Sotto le versioni c’è solo il titolo
+- Punto raggiunto salvato sul dispositivo: si riprende oltre i 30 secondi, oltre il 95% il film è «Visto»
+- Player: primo OK informazioni, secondo pausa; ◀▶ 10 secondi, riavvolgi/avanti 1 minuto; Menu sceglie audio e sottotitoli; Indietro torna alla scheda. Audio italiano se c'è
+- I sottotitoli di testo li disegna l'app (`Subtitles`), con margine attorno alle parole; quelli a immagine la `PlayerView`
+- Nei film ci si sposta dentro il file (`seekTo`), a differenza del Replay
+
 ## Guida TV e Replay
 
 - Menu su un canale apre la guida; freccia destra la apre dal player e dal canale già in anteprima. Nel player sta sopra il video
@@ -110,6 +129,7 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 
 ## Ancora da provare
 
+- Film: salti ripetuti, scelta tra più tracce audio, schermate di errore, formati `.mkv` e `.avi`, margine dei sottotitoli
 - Con il telecomando vero (finora tasti inviati via ADB), compresi play/pausa, riavvolgi e avanti
 - Pausa lunga nel Replay
 - Replay su canali diversi da Rai 1 HD
@@ -121,6 +141,7 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 - Modello AFTKRT, Fire OS 8 (Android 11, API 30). Debug ADB via Wi-Fi
 - La home della Fire TV tiene in memoria l'icona della prima installazione: se l'icona cambia, riavvio e `versionCode` non bastano, va disinstallata e reinstallata l'app (solo con l'ok dell'utente: si perde l'accesso)
 - Sulla tastiera Fire TV via ADB «Avanti» è play/pausa (`keyevent 85`), non Invio; la tastiera offre già un QR per scrivere dal telefono
+- Quando una schermata sostituisce quella a fuoco, Android assegna il focus al primo elemento prima che sappia disegnarlo: il focus c'è ma non si vede. Vedi il segnaposto in `MovieDetailScreen`
 - La tastiera Fire TV manda un'azione IME anche quando si chiude con Indietro: avanzare di campo solo su `onNext`/`onDone`, mai con `onAny`
 - Se `adb connect` dà "No route to host" ma la porta 5555 risponde, usare un server a parte: `adb -P 5038 connect <ip>:5555`, poi `adb -P 5038 kill-server`
 - Prove senza usare l'abbonamento: `assembleDebug -PprovaSuffix` crea una copia `it.michele.lumo.prova`, da collegare a un server Xtream finto e disinstallare a fine prova

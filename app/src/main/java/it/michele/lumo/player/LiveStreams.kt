@@ -18,6 +18,18 @@ fun liveUrl(credentials: XtreamCredentials, channelId: Int, format: StreamFormat
         .toString()
 }
 
+/** URL di un film. Contiene le credenziali: non va mai scritto nei log. */
+fun movieUrl(credentials: XtreamCredentials, movieId: Int, extension: String): String {
+    val server = requireNotNull(ServerAddress.normalize(credentials.server))
+    return server.toHttpUrl().newBuilder()
+        .addPathSegment("movie")
+        .addPathSegment(credentials.username)
+        .addPathSegment(credentials.password)
+        .addPathSegment("$movieId.$extension")
+        .build()
+        .toString()
+}
+
 data class Attempt(val format: StreamFormat, val delayMillis: Long)
 
 /**

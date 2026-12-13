@@ -1,0 +1,119 @@
+package it.michele.lumo.data.catalog
+
+import it.michele.lumo.data.xtream.Category
+import it.michele.lumo.data.xtream.Movie
+
+/**
+ * Categorie e film da mostrare. Le prime due categorie sono "Aggiunti di recente" e "Tutti i film".
+ * Costruirlo e cercare versioni e simili richiede tempo con cataloghi grandi: mai sul thread principale.
+ */
+class MovieCatalog private constructor(
+    val categories: List<Category>,
+    /** Dal più recente. */
+    private val all: List<Movie>,
+) {
+    private val byId = all.associateBy { it.id }
+    private val byCategory = all.groupBy { it.categoryId }
+    private val titles = all.associate { it.id to MovieTitles.clean(it.name) }
+    private val byTitle = all.groupBy { titles.getValue(it.id) }
+    private val collections by lazy { all.associate { it.id to MovieTitles.collection(it.name) } }
+    private val categoryNames = categories.associate { it.id to it.name }
+
+    /** Una sola versione per titolo. */
+    private val recent = all.asSequence()
+        .distinctBy { titles.getValue(it.id).ifEmpty { it.name } }
+        .take(RECENT_LIMIT)
+        .toList()
+
+    fun movies(categoryId: String): List<Movie> = when (categoryId) {
+        RECENT_ID -> recent
+        ALL_ID -> all
+        else -> byCategory[categoryId].orEmpty()
+    }
+
+    fun movie(id: Int): Movie? = byId[id]
+
+    val isEmpty: Boolean get() = all.isEmpty()
+
+    fun categoryName(movie: Movie): String = categoryNames[movie.categoryId].orEmpty()
+
+    /** Lo stesso film in altre qualità o categorie. */
+    fun versions(movie: Movie): List<Movie> {
+        val title = MovieTitles.clean(movie.name)
+        if (title.length < 2) return emptyList()
+        val year = MovieTitles.year(movie.name)
+        return byTitle[title].orEmpty()
+            .distinctBy { it.id }
+            .filter { other ->
+                when {
+                    other.id == movie.id -> false
+                    // Con il codice TMDB non ci sono dubbi.
+                    movie.tmdbId != null && other.tmdbId != null -> movie.tmdbId == other.tmdbId
+                    // Senza, gli anni devono coincidere (o mancare in entrambi).
+                    else -> year == MovieTitles.year(other.name)
+                }
+            }
+            .sortedByDescending { QUALITY_ORDER.indexOf(quality(it)) }
+    }
+
+    /** Qualità dal titolo o dal nome della categoria; null se non dichiarata. */
+    fun quality(movie: Movie): String? =
+        MovieTitles.quality(movie.name) ?: MovieTitles.quality(categoryName(movie))
+
+    /** Prima i seguiti e la stessa saga, poi la stessa categoria, con i voti alti davanti. */
+    fun similar(movie: Movie, isWatched: (Int) -> Boolean, limit: Int = 15): List<Movie> {
+        val excluded = versions(movie).map { it.id }.toSet() + movie.id
+        val saga = MovieTitles.collection(movie.name)
+        val scored = all.mapNotNull { other ->
+            if (other.id in excluded) return@mapNotNull null
+            var score = if (other.categoryId == movie.categoryId) 3.0 else 0.0
+            if (saga.length >= 3) {
+                val key = collections.getValue(other.id)
+                if (key == saga || (key.length >= 3 && (key.startsWith("$saga ") || saga.startsWith("$key ")))) {
+                    score += 10
+                }
+            }
+            if (score == 0.0) return@mapNotNull null
+            score += minOf(other.rating, 10.0) / 5
+            if (isWatched(other.id)) score -= 2.5
+            other to score
+        }
+        // [all] è già dal più recente: a parità di punti resta quell'ordine.
+        return scored.sortedByDescending { it.second }
+            .asSequence()
+            .map { it.first }
+            .filter { titles.getValue(it.id) != titles[movie.id] }
+            .filter { movie.tmdbId == null || it.tmdbId != movie.tmdbId }
+            .distinctBy { titles.getValue(it.id) }
+            // Lo stesso film con due titoli diversi (italiano e originale) ha lo stesso codice TMDB.
+            .distinctBy { it.tmdbId ?: -it.id }
+            .take(limit)
+            .toList()
+    }
+
+    companion object {
+        const val RECENT_ID = "lumo.recent"
+        const val ALL_ID = "lumo.all"
+        private const val RECENT_LIMIT = 300
+        private val QUALITY_ORDER = listOf(null, "SD", "HD", "FHD", "4K")
+
+        fun build(categories: List<Category>, movies: List<Movie>, hideAdult: Boolean = true): MovieCatalog {
+            val hidden = if (hideAdult) {
+                categories.filter { ADULT.containsMatchIn(it.name) }.map { it.id }.toSet()
+            } else {
+                emptySet()
+            }
+            val visible = movies
+                .filter { it.categoryId !in hidden && !(hideAdult && ADULT.containsMatchIn(it.name)) }
+                // Lo stesso film può comparire in più categorie con lo stesso numero.
+                .distinctBy { it.id }
+                .sortedByDescending { it.added }
+            val used = visible.map { it.categoryId }.toSet()
+            return MovieCatalog(
+                categories = listOf(Category(RECENT_ID, "Aggiunti di recente"), Category(ALL_ID, "Tutti i film")) +
+                    categories.filter { it.id in used },
+                all = visible,
+            )
+        }
+    }
+}

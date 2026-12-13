@@ -29,7 +29,7 @@ import it.michele.lumo.R
 /** Sezioni dell'app. Quelle non ancora pronte si vedono ma non si possono scegliere. */
 enum class Section(val title: String, val ready: Boolean) {
     LIVE("TV in diretta", true),
-    MOVIES("Film", false),
+    MOVIES("Film", true),
     SERIES("Serie TV", false),
     SETTINGS("Impostazioni", true),
 }
