@@ -13,7 +13,7 @@ android {
         applicationId = "it.michele.lumo"
         minSdk = 25
         targetSdk = 37
-        versionCode = 1
+        versionCode = 2
         versionName = "1.0"
 
         // Copia separata per le prove (-PprovaSuffix), che non tocca i dati dell'app vera.

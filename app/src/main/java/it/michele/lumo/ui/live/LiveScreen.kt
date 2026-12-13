@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -35,11 +36,20 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import it.michele.lumo.ui.components.LumoButton
 import it.michele.lumo.ui.components.TvRow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/**
+ * Categorie e canali. ▶ va un passo avanti (canali, anteprima, guida) e ◀ torna indietro.
+ * Con un canale in anteprima le categorie spariscono e a destra c'è [preview]
+ * (il video lo disegna [LiveArea] nello spazio lasciato libero).
+ */
 @Composable
 fun LiveScreen(
     state: LiveState,
+    channelState: LazyListState,
+    preview: @Composable () -> Unit,
+    onClosePreview: () -> Unit,
     onCategory: (String) -> Unit,
     onPlay: (Int) -> Unit,
     onGuide: (Int) -> Unit,
@@ -58,13 +68,28 @@ fun LiveScreen(
     val categoryIndex = catalog.categories.indexOfFirst { it.id == state.categoryId }.coerceAtLeast(0)
 
     val categoryState = rememberLazyListState((categoryIndex - 3).coerceAtLeast(0))
-    val channelState = rememberLazyListState((lastIndex - 3).coerceAtLeast(0))
+    val previewing = state.playing != null
     val categoryFocus = remember { FocusRequester() }
     val channelFocus = remember { FocusRequester() }
     var inChannels by remember { mutableStateOf(true) }
     var channelTarget by remember(state.categoryId) { mutableStateOf(lastIndex) }
     val scope = rememberCoroutineScope()
     var focusedChannel by remember(state.categoryId) { mutableStateOf(lastIndex) }
+    // Il canale scelto o di cui si è aperta la guida: è lì che torna il focus.
+    LaunchedEffect(state.lastChannelId) { channelTarget = lastIndex }
+    var focusedCategory by remember { mutableStateOf(categoryIndex) }
+    val topFocus = remember { FocusRequester() }
+    // Primo ◀ sulle categorie: compare l'avviso; il secondo, finché c'è, porta in cima.
+    var topArmed by remember { mutableStateOf(false) }
+    LaunchedEffect(topArmed) {
+        if (topArmed) {
+            delay(TOP_HINT_MILLIS)
+            topArmed = false
+        }
+    }
+
+    // In anteprima, dopo qualche secondo senza tasti il focus torna sul canale che si vede.
+    var keyPresses by remember { mutableStateOf(0) }
 
     // La riga da mettere a fuoco può essere fuori schermo: prima si scorre fin lì.
     fun focusChannel() = scope.launch {
@@ -74,6 +99,12 @@ fun LiveScreen(
             withFrameNanos { }
         }
         channelFocus.requestFocus()
+    }
+
+    fun focusTopCategory() = scope.launch {
+        categoryState.scrollToItem(0)
+        withFrameNanos { }
+        topFocus.requestFocus()
     }
 
     fun focusCategory() = scope.launch {
@@ -88,47 +119,82 @@ fun LiveScreen(
         withFrameNanos { }
         focusChannel()
     }
+    LaunchedEffect(state.playing, keyPresses) {
+        val playing = state.playing ?: return@LaunchedEffect
+        delay(PREVIEW_IDLE_MILLIS)
+        channelTarget = playing
+        withFrameNanos { }
+        focusChannel()
+    }
     // Indietro: dai canali alle categorie, dalle categorie alla Home.
-    BackHandler { if (inChannels) focusCategory() else onHome() }
+    BackHandler {
+        when {
+            previewing -> onClosePreview()
+            inChannels -> focusCategory()
+            else -> onHome()
+        }
+    }
 
     Row(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 24.dp)) {
-        Column(Modifier.width(240.dp).fillMaxHeight()) {
-            Text(
-                "▶ o ☰ su un canale: guida TV",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
-            )
-            LazyColumn(
-                state = categoryState,
-                modifier = Modifier
-                    .weight(1f)
-                    .focusGroup()
-                    .onPreviewKeyEvent { event ->
-                        if (event.key != Key.DirectionRight) return@onPreviewKeyEvent false
-                        if (event.type == KeyEventType.KeyDown) focusChannel()
-                        true
+        if (!previewing) {
+            Column(Modifier.width(240.dp).fillMaxHeight()) {
+                Text(
+                    when {
+                        topArmed -> "Premi ancora ◀ per andare in cima"
+                        inChannels -> "▶ anteprima  ·  ☰ guida TV"
+                        else -> "◀ ◀ torna in cima alle categorie"
                     },
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                itemsIndexed(catalog.categories, key = { _, it -> it.id }) { _, category ->
-                    val selected = category.id == state.categoryId
-                    TvRow(
-                        onClick = { focusChannel() },
-                        selected = selected,
-                        modifier = (if (selected) Modifier.focusRequester(categoryFocus) else Modifier)
-                            .padding(horizontal = 4.dp)
-                            .onFocusChanged {
-                                if (it.isFocused) {
-                                    inChannels = false
-                                    if (!selected) {
-                                        onCategory(category.id)
-                                        scope.launch { channelState.scrollToItem(0) }
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (topArmed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
+                )
+                LazyColumn(
+                    state = categoryState,
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusGroup()
+                        .onPreviewKeyEvent { event ->
+                            val down = event.type == KeyEventType.KeyDown
+                            when (event.key) {
+                                Key.DirectionRight -> if (down) focusChannel()
+                                Key.DirectionLeft -> if (down && event.nativeKeyEvent.repeatCount == 0) {
+                                    when {
+                                        focusedCategory == 0 -> Unit
+                                        topArmed -> {
+                                            topArmed = false
+                                            focusTopCategory()
+                                        }
+                                        else -> topArmed = true
                                     }
                                 }
-                            },
-                    ) {
-                        Text(category.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                else -> return@onPreviewKeyEvent false
+                            }
+                            true
+                        },
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    itemsIndexed(catalog.categories, key = { _, it -> it.id }) { index, category ->
+                        val selected = category.id == state.categoryId
+                        TvRow(
+                            onClick = { focusChannel() },
+                            selected = selected,
+                            modifier = (if (selected) Modifier.focusRequester(categoryFocus) else Modifier)
+                                .then(if (index == 0) Modifier.focusRequester(topFocus) else Modifier)
+                                .padding(horizontal = 4.dp)
+                                .onFocusChanged {
+                                    if (it.isFocused) {
+                                        inChannels = false
+                                        if (focusedCategory != index) topArmed = false
+                                        focusedCategory = index
+                                        if (!selected) {
+                                            onCategory(category.id)
+                                            scope.launch { channelState.scrollToItem(0) }
+                                        }
+                                    }
+                                },
+                        ) {
+                            Text(category.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }
@@ -139,26 +205,42 @@ fun LiveScreen(
             targetIndex = channelTarget,
             targetFocus = channelFocus,
             onSelect = onPlay,
+            selectedId = state.playing?.let { channels.getOrNull(it)?.id },
+            showReplayMark = !previewing,
             epg = state.epg,
             loadEpg = loadEpg,
             onFocus = { focusedChannel = it },
             modifier = Modifier
-                .weight(1f)
-                .padding(start = 16.dp)
+                .then(if (previewing) Modifier.width(PreviewLayout.listWidth) else Modifier.weight(1f))
+                .padding(start = if (previewing) 0.dp else 16.dp)
                 .focusGroup()
-                .onFocusChanged { if (it.hasFocus) inChannels = true }
+                .onFocusChanged {
+                    if (it.hasFocus) {
+                        inChannels = true
+                        topArmed = false
+                    }
+                }
                 .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown) keyPresses++
                     val action: () -> Unit = when (event.key) {
-                        Key.DirectionLeft -> ({ focusCategory() })
-                        Key.DirectionRight, Key.Menu -> ({ onGuide(focusedChannel) })
+                        Key.DirectionLeft -> ({ if (previewing) onClosePreview() else focusCategory() })
+                        // ▶ apre l'anteprima; sul canale che si vede già, la guida.
+                        Key.DirectionRight -> ({
+                            if (focusedChannel == state.playing) onGuide(focusedChannel) else onPlay(focusedChannel)
+                        })
+                        Key.Menu -> ({ onGuide(focusedChannel) })
                         else -> return@onPreviewKeyEvent false
                     }
                     if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) action()
                     true
                 },
         )
+        if (previewing) preview()
     }
 }
+
+private const val TOP_HINT_MILLIS = 3_000L
+private const val PREVIEW_IDLE_MILLIS = 5_000L
 
 @Composable
 private fun LiveMessage(state: LiveState, onReload: () -> Unit, onHome: () -> Unit) {

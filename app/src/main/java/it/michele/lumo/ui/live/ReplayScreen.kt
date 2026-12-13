@@ -32,6 +32,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -123,6 +124,7 @@ fun ReplayScreen(
         (if (failed != null) retryFocus else videoFocus).requestFocus()
     }
     BackHandler { onExit() }
+    val infoShown = infoVisible || paused || seekTarget != null || playback == PlaybackState.Loading
 
     Box(
         Modifier
@@ -133,7 +135,9 @@ fun ReplayScreen(
                 // Con un errore a schermo i tasti servono ai pulsanti.
                 if (player == null || failed != null) return@onPreviewKeyEvent false
                 val action: () -> Unit = when (event.key) {
-                    Key.DirectionCenter, Key.Enter, Key.MediaPlayPause -> ({ player.setPaused(!paused) })
+                    // Il primo OK mostra solo le informazioni, il secondo mette in pausa.
+                    Key.DirectionCenter, Key.Enter -> ({ if (infoShown) player.setPaused(!paused) })
+                    Key.MediaPlayPause -> ({ player.setPaused(!paused) })
                     Key.MediaPlay -> ({ player.setPaused(false) })
                     Key.MediaPause -> ({ player.setPaused(true) })
                     Key.DirectionLeft, Key.MediaRewind -> ({ player.seek(-1) })
@@ -178,33 +182,39 @@ fun ReplayScreen(
                 }
             }
         }
-        if (infoVisible || paused || seekTarget != null || playback == PlaybackState.Loading) {
+        if (infoShown) {
             val shown = seekTarget ?: position
-            Column(
-                Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .background(Color(0xCC08161F))
-                    .padding(horizontal = 48.dp, vertical = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(programme.title, style = MaterialTheme.typography.titleLarge)
-                Text(
-                    "${replay.channel.name}  ·  Replay delle ${clockTime(programme.start)}",
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                ProgressLine(shown.toFloat() / request.durationMillis, Modifier.fillMaxWidth())
-                val status = when {
-                    seekTarget != null -> "Vado a "
-                    paused -> "In pausa  "
-                    else -> ""
+            InfoPanel(Modifier.align(Alignment.BottomStart)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    ChannelLogo(replay.channel, width = 112.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            "${replay.channel.name}  ·  Replay delle ${clockTime(programme.start)}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            programme.title,
+                            style = MaterialTheme.typography.headlineSmall,
+                        )
+                        if (programme.description.isNotEmpty()) {
+                            Text(
+                                programme.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        ProgressLine(shown.toFloat() / request.durationMillis, Modifier.fillMaxWidth())
+                        val status = when {
+                            seekTarget != null -> "Vado a "
+                            paused -> "In pausa  "
+                            else -> ""
+                        }
+                        Text("$status${duration(shown)} / ${duration(request.durationMillis)}")
+                    }
                 }
-                Text("$status${duration(shown)} / ${duration(request.durationMillis)}")
-                Text(
-                    "OK pausa  ·  ◀ ▶ salta di 1 minuto  ·  Indietro torna alla guida",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                KeyHint("OK pausa  ·  ◀ ▶ salta di 1 minuto  ·  Indietro torna alla guida")
             }
         }
     }

@@ -7,9 +7,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import it.michele.lumo.ui.live.LiveScreen
+import it.michele.lumo.ui.live.LiveArea
 import it.michele.lumo.ui.live.LiveViewModel
-import it.michele.lumo.ui.live.PlayerScreen
 import it.michele.lumo.ui.live.ReplayScreen
 import it.michele.lumo.ui.guide.GuideScreen
 import androidx.activity.ComponentActivity
@@ -96,9 +95,8 @@ class MainActivity : ComponentActivity() {
 
         val live by liveViewModel.state.collectAsStateWithLifecycle()
         LaunchedEffect(home.credentials) { liveViewModel.load(home.credentials) }
-        val playing = live.playing
         val replay = live.replay
-        val guide: @Composable () -> Unit = {
+        val guide: @Composable (Boolean) -> Unit = { fromFullscreen ->
             live.guide?.let {
                 GuideScreen(
                     guide = it,
@@ -107,6 +105,7 @@ class MainActivity : ComponentActivity() {
                     onLive = liveViewModel::watchGuideChannel,
                     onRetry = liveViewModel::loadGuide,
                     onClose = liveViewModel::closeGuide,
+                    fromFullscreen = fromFullscreen,
                 )
             }
         }
@@ -118,33 +117,13 @@ class MainActivity : ComponentActivity() {
                 onExit = liveViewModel::stopReplay,
                 onStop = liveViewModel::backToList,
             )
-        } else if (playing == null && live.guide != null) {
-            guide()
-        } else if (playing == null) {
-            LiveScreen(
-                state = live,
-                onCategory = liveViewModel::selectCategory,
-                onPlay = liveViewModel::play,
-                onGuide = liveViewModel::openGuide,
-                loadEpg = liveViewModel::loadNowNext,
-                onReload = liveViewModel::reload,
-                onHome = { open(null) },
-            )
         } else {
-            PlayerScreen(
+            LiveArea(
                 credentials = home.credentials,
-                channels = live.channels,
-                index = playing,
-                categoryName = live.catalog?.categories?.firstOrNull { it.id == live.categoryId }?.name.orEmpty(),
-                onZap = liveViewModel::zap,
-                onSelect = liveViewModel::play,
-                onExit = liveViewModel::stopPlaying,
-                onStop = liveViewModel::backToList,
-                epg = live.epg,
-                loadEpg = liveViewModel::loadNowNext,
-                onGuide = liveViewModel::openGuide,
-                guideOpen = live.guide != null,
+                state = live,
+                viewModel = liveViewModel,
                 guide = guide,
+                onHome = { open(null) },
             )
         }
     }

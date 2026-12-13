@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +27,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -37,10 +39,11 @@ import it.michele.lumo.ui.components.TvRow
 import it.michele.lumo.ui.components.clockTime
 import it.michele.lumo.ui.components.rememberNow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 /**
  * Elenco dei canali con numero e logo. [targetIndex] è la riga a cui va [targetFocus].
- * Sotto il canale a fuoco compaiono il programma in onda e il successivo.
+ * Sotto ogni canale compare il programma in onda; per quello a fuoco anche il successivo.
  */
 @Composable
 fun ChannelList(
@@ -54,14 +57,20 @@ fun ChannelList(
     epg: Map<Int, List<Programme>> = emptyMap(),
     loadEpg: suspend (Int) -> Unit = {},
     onFocus: (Int) -> Unit = {},
+    showReplayMark: Boolean = true,
 ) {
     var focusedId by remember { mutableStateOf<Int?>(null) }
     val now = rememberNow()
-    // Mentre si scorre in fretta non si chiede la guida di ogni canale.
-    LaunchedEffect(focusedId) {
-        val id = focusedId ?: return@LaunchedEffect
-        delay(EPG_SETTLE_MILLIS)
-        loadEpg(id)
+    // La guida si chiede solo per le righe a schermo, una alla volta, quando lo scorrimento si
+    // ferma; quella a fuoco per prima. Ogni minuto si ricontrolla se è cambiato il programma.
+    LaunchedEffect(channels, listState, now / 60) {
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.map { it.index } to focusedId }
+            .collectLatest { (visible, focused) ->
+                delay(EPG_SETTLE_MILLIS)
+                visible.mapNotNull { channels.getOrNull(it)?.id }
+                    .sortedByDescending { it == focused }
+                    .forEach { loadEpg(it) }
+            }
     }
     LazyColumn(
         state = listState,
@@ -90,7 +99,7 @@ fun ChannelList(
                 // Altezza fissa: la guida che arriva non deve spostare le righe.
                 Column(Modifier.weight(1f).height(40.dp), verticalArrangement = Arrangement.Center) {
                     Text(channel.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val line = if (channel.id == focusedId) nowNextLine(epg[channel.id], now) else null
+                    val line = nowNextLine(epg[channel.id], now, withNext = channel.id == focusedId)
                     if (line != null) {
                         Text(
                             line,
@@ -100,33 +109,34 @@ fun ChannelList(
                         )
                     }
                 }
-                if (channel.hasArchive) Text("Replay", style = MaterialTheme.typography.labelSmall)
+                if (showReplayMark && channel.hasArchive) Text("Replay", style = MaterialTheme.typography.labelSmall)
             }
         }
     }
 }
 
-private fun nowNextLine(programmes: List<Programme>?, now: Long): String? {
+private fun nowNextLine(programmes: List<Programme>?, now: Long, withNext: Boolean): String? {
     if (programmes == null) return null
     return listOfNotNull(
         Guide.now(programmes, now)?.let { "Ora: ${it.title}" },
-        Guide.next(programmes, now)?.let { "${clockTime(it.start)} ${it.title}" },
+        Guide.next(programmes, now)?.takeIf { withNext }?.let { "${clockTime(it.start)} ${it.title}" },
     ).joinToString("  ·  ").ifEmpty { null }
 }
 
 private const val EPG_SETTLE_MILLIS = 400L
 
 @Composable
-fun ChannelLogo(channel: Channel) {
+fun ChannelLogo(channel: Channel, width: Dp = 56.dp) {
+    val height = width * 4 / 7
     // Fondo chiaro: molti loghi sono scuri su trasparente.
     Box(
-        Modifier.width(56.dp).size(width = 56.dp, height = 32.dp)
+        Modifier.size(width, height)
             .background(Color(0x33FFFFFF), RoundedCornerShape(4.dp)),
         contentAlignment = Alignment.Center,
     ) {
         Text(channel.name.take(1).uppercase(), style = MaterialTheme.typography.labelLarge)
         if (channel.icon != null) {
-            AsyncImage(model = channel.icon, contentDescription = null, modifier = Modifier.size(52.dp, 28.dp))
+            AsyncImage(model = channel.icon, contentDescription = null, modifier = Modifier.size(width - 4.dp, height - 4.dp))
         }
     }
 }

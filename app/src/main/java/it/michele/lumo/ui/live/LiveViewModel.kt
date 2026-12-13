@@ -29,6 +29,8 @@ data class LiveState(
     val lastChannelId: Int? = null,
     /** Valorizzato mentre si guarda: indice nella categoria scelta. */
     val playing: Int? = null,
+    /** Con [playing] valorizzato: false = anteprima accanto alla lista, true = schermo intero. */
+    val fullscreen: Boolean = false,
     /** Guida TV aperta, da sola o sopra il player. */
     val guide: GuideState? = null,
     val replay: ReplayState? = null,
@@ -78,7 +80,7 @@ class LiveViewModel(application: Application) : AndroidViewModel(application) {
         val account = credentials ?: return
         job?.cancel()
         guideJob?.cancel()
-        _state.update { it.copy(catalog = null, error = null, playing = null, guide = null, replay = null) }
+        _state.update { it.copy(catalog = null, error = null, playing = null, fullscreen = false, guide = null, replay = null) }
         job = viewModelScope.launch {
             try {
                 if (!getApplication<Application>().isOnline()) throw XtreamError.NoNetwork
@@ -113,12 +115,14 @@ class LiveViewModel(application: Application) : AndroidViewModel(application) {
         if (size > 0) play(Math.floorMod(current + step, size))
     }
 
-    fun stopPlaying() = _state.update { it.copy(playing = null, guide = null) }
+    fun stopPlaying() = _state.update { it.copy(playing = null, fullscreen = false, guide = null) }
+
+    fun setFullscreen(fullscreen: Boolean) = _state.update { it.copy(fullscreen = fullscreen) }
 
     /** Dopo il tasto Home o lo standby si torna alla lista canali. */
     fun backToList() {
         guideJob?.cancel()
-        _state.update { it.copy(playing = null, guide = null, replay = null) }
+        _state.update { it.copy(playing = null, fullscreen = false, guide = null, replay = null) }
     }
 
     /** Programma in onda del canale a fuoco. Se non arriva, semplicemente non si mostra. */
@@ -184,13 +188,16 @@ class LiveViewModel(application: Application) : AndroidViewModel(application) {
         val channel = _state.value.guide?.channel ?: return
         val index = _state.value.channels.indexOfFirst { it.id == channel.id }
         closeGuide()
-        if (index >= 0) play(index)
+        if (index >= 0) {
+            play(index)
+            setFullscreen(true)
+        }
     }
 
     /** La diretta si ferma e parte il Replay; alla fine si torna alla guida. */
     fun startReplay(programme: Programme) {
         val channel = _state.value.guide?.channel ?: return
-        _state.update { it.copy(replay = ReplayState(channel, programme), playing = null) }
+        _state.update { it.copy(replay = ReplayState(channel, programme), playing = null, fullscreen = false) }
     }
 
     fun stopReplay() = _state.update { it.copy(replay = null) }

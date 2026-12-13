@@ -61,7 +61,7 @@ fun LoginScreen(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Image(painterResource(R.drawable.banner), contentDescription = "Lumo", modifier = Modifier.width(240.dp))
+            Image(painterResource(R.drawable.logo_lumo), contentDescription = "Lumo", modifier = Modifier.width(240.dp))
             Text(
                 "Inserisci i dati Xtream Codes che ti ha dato il tuo fornitore. " +
                     "Restano cifrati su questo dispositivo.",
