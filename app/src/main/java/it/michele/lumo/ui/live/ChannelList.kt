@@ -1,0 +1,132 @@
+package it.michele.lumo.ui.live
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import coil3.compose.AsyncImage
+import it.michele.lumo.data.catalog.Guide
+import it.michele.lumo.data.xtream.Channel
+import it.michele.lumo.data.xtream.Programme
+import it.michele.lumo.ui.components.TvRow
+import it.michele.lumo.ui.components.clockTime
+import it.michele.lumo.ui.components.rememberNow
+import kotlinx.coroutines.delay
+
+/**
+ * Elenco dei canali con numero e logo. [targetIndex] è la riga a cui va [targetFocus].
+ * Sotto il canale a fuoco compaiono il programma in onda e il successivo.
+ */
+@Composable
+fun ChannelList(
+    channels: List<Channel>,
+    listState: LazyListState,
+    targetIndex: Int,
+    targetFocus: FocusRequester,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    selectedId: Int? = null,
+    epg: Map<Int, List<Programme>> = emptyMap(),
+    loadEpg: suspend (Int) -> Unit = {},
+    onFocus: (Int) -> Unit = {},
+) {
+    var focusedId by remember { mutableStateOf<Int?>(null) }
+    val now = rememberNow()
+    // Mentre si scorre in fretta non si chiede la guida di ogni canale.
+    LaunchedEffect(focusedId) {
+        val id = focusedId ?: return@LaunchedEffect
+        delay(EPG_SETTLE_MILLIS)
+        loadEpg(id)
+    }
+    LazyColumn(
+        state = listState,
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        itemsIndexed(channels) { index, channel ->
+            TvRow(
+                onClick = { onSelect(index) },
+                selected = channel.id == selectedId,
+                modifier = (if (index == targetIndex) Modifier.focusRequester(targetFocus) else Modifier)
+                    .onFocusChanged {
+                        if (it.isFocused) {
+                            focusedId = channel.id
+                            onFocus(index)
+                        }
+                    },
+            ) {
+                Text(
+                    if (channel.number > 0) channel.number.toString() else "",
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.widthIn(min = 40.dp),
+                )
+                ChannelLogo(channel)
+                // Altezza fissa: la guida che arriva non deve spostare le righe.
+                Column(Modifier.weight(1f).height(40.dp), verticalArrangement = Arrangement.Center) {
+                    Text(channel.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val line = if (channel.id == focusedId) nowNextLine(epg[channel.id], now) else null
+                    if (line != null) {
+                        Text(
+                            line,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (channel.hasArchive) Text("Replay", style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
+
+private fun nowNextLine(programmes: List<Programme>?, now: Long): String? {
+    if (programmes == null) return null
+    return listOfNotNull(
+        Guide.now(programmes, now)?.let { "Ora: ${it.title}" },
+        Guide.next(programmes, now)?.let { "${clockTime(it.start)} ${it.title}" },
+    ).joinToString("  ·  ").ifEmpty { null }
+}
+
+private const val EPG_SETTLE_MILLIS = 400L
+
+@Composable
+fun ChannelLogo(channel: Channel) {
+    // Fondo chiaro: molti loghi sono scuri su trasparente.
+    Box(
+        Modifier.width(56.dp).size(width = 56.dp, height = 32.dp)
+            .background(Color(0x33FFFFFF), RoundedCornerShape(4.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(channel.name.take(1).uppercase(), style = MaterialTheme.typography.labelLarge)
+        if (channel.icon != null) {
+            AsyncImage(model = channel.icon, contentDescription = null, modifier = Modifier.size(52.dp, 28.dp))
+        }
+    }
+}

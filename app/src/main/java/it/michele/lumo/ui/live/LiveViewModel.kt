@@ -1,0 +1,204 @@
+package it.michele.lumo.ui.live
+
+import android.app.Application
+import android.content.Context
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import it.michele.lumo.data.catalog.Guide
+import it.michele.lumo.data.catalog.LiveCatalog
+import it.michele.lumo.data.isOnline
+import it.michele.lumo.data.xtream.Channel
+import it.michele.lumo.data.xtream.Programme
+import it.michele.lumo.data.xtream.XtreamClient
+import it.michele.lumo.data.xtream.XtreamCredentials
+import it.michele.lumo.data.xtream.XtreamError
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+data class LiveState(
+    val catalog: LiveCatalog? = null,
+    val error: XtreamError? = null,
+    val categoryId: String = LiveCatalog.ALL_ID,
+    /** Ultimo canale scelto: la lista si riapre lì, senza avviarlo. */
+    val lastChannelId: Int? = null,
+    /** Valorizzato mentre si guarda: indice nella categoria scelta. */
+    val playing: Int? = null,
+    /** Guida TV aperta, da sola o sopra il player. */
+    val guide: GuideState? = null,
+    val replay: ReplayState? = null,
+    /** Programma in onda e successivi dei canali già visitati. */
+    val epg: Map<Int, List<Programme>> = emptyMap(),
+) {
+    val channels: List<Channel> get() = catalog?.channels(categoryId).orEmpty()
+}
+
+/** [programmes] è null mentre si carica; [focus] è l'inizio del programma scelto. */
+data class GuideState(
+    val channel: Channel,
+    val programmes: List<Programme>? = null,
+    val error: XtreamError? = null,
+    val focus: Long? = null,
+)
+
+data class ReplayState(val channel: Channel, val programme: Programme)
+
+class LiveViewModel(application: Application) : AndroidViewModel(application) {
+    private val client = XtreamClient()
+    private val preferences = application.getSharedPreferences("live", Context.MODE_PRIVATE)
+    private var credentials: XtreamCredentials? = null
+    private var job: Job? = null
+    private var guideJob: Job? = null
+    /** La guida chiede una cosa alla volta, come il catalogo. */
+    private val epgLock = Mutex()
+    private val epgFetched = mutableMapOf<Int, Long>()
+
+    private val _state = MutableStateFlow(LiveState())
+    val state: StateFlow<LiveState> = _state.asStateFlow()
+
+    /** Scarica il catalogo una volta per account. */
+    fun load(account: XtreamCredentials) {
+        if (account == credentials) return
+        credentials = account
+        epgFetched.clear()
+        guideJob?.cancel()
+        _state.value = LiveState(
+            categoryId = preferences.getString(KEY_CATEGORY, null) ?: LiveCatalog.ALL_ID,
+            lastChannelId = preferences.getInt(KEY_CHANNEL, -1).takeIf { it >= 0 },
+        )
+        reload()
+    }
+
+    fun reload() {
+        val account = credentials ?: return
+        job?.cancel()
+        guideJob?.cancel()
+        _state.update { it.copy(catalog = null, error = null, playing = null, guide = null, replay = null) }
+        job = viewModelScope.launch {
+            try {
+                if (!getApplication<Application>().isOnline()) throw XtreamError.NoNetwork
+                // Una richiesta alla volta: alcuni server non ne gradiscono due insieme.
+                val categories = client.liveCategories(account)
+                val catalog = LiveCatalog.build(categories, client.liveChannels(account))
+                _state.update { state ->
+                    val known = catalog.categories.any { it.id == state.categoryId }
+                    state.copy(catalog = catalog, categoryId = if (known) state.categoryId else LiveCatalog.ALL_ID)
+                }
+            } catch (e: XtreamError) {
+                _state.update { it.copy(error = e) }
+            }
+        }
+    }
+
+    fun selectCategory(id: String) = _state.update { it.copy(categoryId = id) }
+
+    fun play(index: Int) {
+        val channel = _state.value.channels.getOrNull(index) ?: return
+        preferences.edit()
+            .putInt(KEY_CHANNEL, channel.id)
+            .putString(KEY_CATEGORY, _state.value.categoryId)
+            .apply()
+        _state.update { it.copy(playing = index, lastChannelId = channel.id) }
+    }
+
+    /** Canale successivo (+1) o precedente (-1), ricominciando dal capo opposto. */
+    fun zap(step: Int) {
+        val current = _state.value.playing ?: return
+        val size = _state.value.channels.size
+        if (size > 0) play(Math.floorMod(current + step, size))
+    }
+
+    fun stopPlaying() = _state.update { it.copy(playing = null, guide = null) }
+
+    /** Dopo il tasto Home o lo standby si torna alla lista canali. */
+    fun backToList() {
+        guideJob?.cancel()
+        _state.update { it.copy(playing = null, guide = null, replay = null) }
+    }
+
+    /** Programma in onda del canale a fuoco. Se non arriva, semplicemente non si mostra. */
+    suspend fun loadNowNext(channelId: Int) {
+        val account = credentials ?: return
+        val now = System.currentTimeMillis() / 1000
+        val age = now - (epgFetched[channelId] ?: 0)
+        val known = _state.value.epg[channelId]
+        if (age < EPG_RETRY_SECONDS) return
+        if (age < EPG_FRESH_SECONDS && known != null && Guide.now(known, now) != null) return
+        val programmes = epgLock.withLock {
+            try {
+                client.shortEpg(account, channelId)
+            } catch (e: XtreamError) {
+                emptyList()
+            }
+        }
+        epgFetched[channelId] = now
+        _state.update { it.copy(epg = it.epg + (channelId to programmes)) }
+    }
+
+    fun openGuide(index: Int) {
+        val channel = _state.value.channels.getOrNull(index) ?: return
+        _state.update { it.copy(guide = GuideState(channel), lastChannelId = channel.id) }
+        loadGuide()
+    }
+
+    fun loadGuide() {
+        val account = credentials ?: return
+        val channel = _state.value.guide?.channel ?: return
+        guideJob?.cancel()
+        _state.update { it.copy(guide = GuideState(channel)) }
+        guideJob = viewModelScope.launch {
+            val result = try {
+                if (!getApplication<Application>().isOnline()) throw XtreamError.NoNetwork
+                val programmes = epgLock.withLock {
+                    // Alcuni server non hanno la tabella completa: si ripiega su quella breve.
+                    val full = try {
+                        client.fullEpg(account, channel.id)
+                    } catch (e: XtreamError.InvalidResponse) {
+                        emptyList()
+                    }
+                    full.ifEmpty { client.shortEpg(account, channel.id, limit = 50) }
+                }
+                val now = System.currentTimeMillis() / 1000
+                GuideState(channel, programmes, focus = Guide.initial(programmes, now)?.start)
+            } catch (e: XtreamError) {
+                GuideState(channel, error = e)
+            }
+            _state.update { if (it.guide?.channel == channel) it.copy(guide = result) else it }
+        }
+    }
+
+    fun focusProgramme(start: Long) = _state.update { it.copy(guide = it.guide?.copy(focus = start)) }
+
+    fun closeGuide() {
+        guideJob?.cancel()
+        _state.update { it.copy(guide = null) }
+    }
+
+    /** "Guarda in diretta" dalla guida. */
+    fun watchGuideChannel() {
+        val channel = _state.value.guide?.channel ?: return
+        val index = _state.value.channels.indexOfFirst { it.id == channel.id }
+        closeGuide()
+        if (index >= 0) play(index)
+    }
+
+    /** La diretta si ferma e parte il Replay; alla fine si torna alla guida. */
+    fun startReplay(programme: Programme) {
+        val channel = _state.value.guide?.channel ?: return
+        _state.update { it.copy(replay = ReplayState(channel, programme), playing = null) }
+    }
+
+    fun stopReplay() = _state.update { it.copy(replay = null) }
+
+    private companion object {
+        const val KEY_CATEGORY = "category"
+        const val KEY_CHANNEL = "channel"
+        const val EPG_RETRY_SECONDS = 300L
+        const val EPG_FRESH_SECONDS = 1_800L
+    }
+}

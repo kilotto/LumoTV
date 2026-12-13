@@ -1,47 +1,151 @@
 package it.michele.lumo
 
 import android.os.Bundle
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import it.michele.lumo.ui.live.LiveScreen
+import it.michele.lumo.ui.live.LiveViewModel
+import it.michele.lumo.ui.live.PlayerScreen
+import it.michele.lumo.ui.live.ReplayScreen
+import it.michele.lumo.ui.guide.GuideScreen
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.tv.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
+import androidx.tv.material3.SurfaceDefaults
+import it.michele.lumo.ui.AppViewModel
+import it.michele.lumo.ui.Screen
+import it.michele.lumo.ui.home.HomeScreen
+import it.michele.lumo.ui.home.Section
+import it.michele.lumo.ui.settings.AccountScreen
+import it.michele.lumo.ui.login.LoginScreen
 import it.michele.lumo.ui.theme.LumoTheme
 
 class MainActivity : ComponentActivity() {
-    @OptIn(ExperimentalTvMaterial3Api::class)
+    private val viewModel: AppViewModel by viewModels()
+    private val liveViewModel: LiveViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             LumoTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    shape = RectangleShape
+                    shape = RectangleShape,
+                    // Sfondo più scuro di campi e pulsanti, che altrimenti non si distinguono.
+                    colors = SurfaceDefaults.colors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        contentColor = MaterialTheme.colorScheme.onBackground,
+                    ),
                 ) {
-                    Greeting("Android")
+                    val screen by viewModel.screen.collectAsStateWithLifecycle()
+                    when (val current = screen) {
+                        Screen.Starting -> Unit
+                        is Screen.Login -> LoginScreen(
+                            state = current,
+                            onLogin = viewModel::login,
+                            onCancel = viewModel::cancelLogin,
+                            onClose = viewModel::closeEditing,
+                        )
+                        is Screen.Home -> Signed(current)
+                    }
                 }
             }
         }
     }
-}
 
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
+    /** Dopo l'accesso: la Home e da lì le sezioni. */
+    @Composable
+    private fun Signed(home: Screen.Home) {
+        var section by rememberSaveable { mutableStateOf<Section?>(null) }
+        var lastSection by rememberSaveable { mutableStateOf(Section.LIVE) }
+        fun open(target: Section?) {
+            if (target != null) lastSection = target
+            section = target
+        }
 
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    LumoTheme {
-        Greeting("Android")
+        // Finché l'abbonamento non è verificato si vede lo stato della connessione.
+        if (home.account == null || section == Section.SETTINGS) {
+            BackHandler(enabled = home.account != null) { open(null) }
+            AccountScreen(
+                state = home,
+                onHome = { open(null) },
+                onRefresh = viewModel::refresh,
+                onEdit = viewModel::editCredentials,
+                onLogout = {
+                    open(null)
+                    viewModel.logout()
+                },
+            )
+            return
+        }
+        if (section != Section.LIVE) {
+            HomeScreen(focused = lastSection, onOpen = ::open)
+            return
+        }
+
+        val live by liveViewModel.state.collectAsStateWithLifecycle()
+        LaunchedEffect(home.credentials) { liveViewModel.load(home.credentials) }
+        val playing = live.playing
+        val replay = live.replay
+        val guide: @Composable () -> Unit = {
+            live.guide?.let {
+                GuideScreen(
+                    guide = it,
+                    onFocus = liveViewModel::focusProgramme,
+                    onReplay = liveViewModel::startReplay,
+                    onLive = liveViewModel::watchGuideChannel,
+                    onRetry = liveViewModel::loadGuide,
+                    onClose = liveViewModel::closeGuide,
+                )
+            }
+        }
+        if (replay != null) {
+            ReplayScreen(
+                credentials = home.credentials,
+                replay = replay,
+                serverTimeZone = home.account.serverTimeZone,
+                onExit = liveViewModel::stopReplay,
+                onStop = liveViewModel::backToList,
+            )
+        } else if (playing == null && live.guide != null) {
+            guide()
+        } else if (playing == null) {
+            LiveScreen(
+                state = live,
+                onCategory = liveViewModel::selectCategory,
+                onPlay = liveViewModel::play,
+                onGuide = liveViewModel::openGuide,
+                loadEpg = liveViewModel::loadNowNext,
+                onReload = liveViewModel::reload,
+                onHome = { open(null) },
+            )
+        } else {
+            PlayerScreen(
+                credentials = home.credentials,
+                channels = live.channels,
+                index = playing,
+                categoryName = live.catalog?.categories?.firstOrNull { it.id == live.categoryId }?.name.orEmpty(),
+                onZap = liveViewModel::zap,
+                onSelect = liveViewModel::play,
+                onExit = liveViewModel::stopPlaying,
+                onStop = liveViewModel::backToList,
+                epg = live.epg,
+                loadEpg = liveViewModel::loadNowNext,
+                onGuide = liveViewModel::openGuide,
+                guideOpen = live.guide != null,
+                guide = guide,
+            )
+        }
     }
 }
