@@ -48,6 +48,50 @@ interface HomeOpen {
     fun resumeSeries(series: Series, episodeId: String)
 }
 
+/** I riquadri di canali, film e serie: gli stessi nella Home e nella Ricerca. */
+class HomeCards(
+    private val movies: TitleCatalog<Movie>?,
+    private val movieProgress: Map<Int, WatchProgress>,
+    private val series: TitleCatalog<Series>?,
+    private val actions: SavedActions,
+    private val open: HomeOpen,
+) {
+    fun channel(channel: Channel, inFavorites: Boolean) = HomeCard(
+        key = "c${channel.id}",
+        title = channel.name,
+        image = channel.icon,
+        logo = true,
+        onClick = { open.channel(channel, inFavorites) },
+        options = actions.options(Saved(SavedKind.CHANNEL, channel.id), SavedList.FAVORITES.takeIf { inFavorites }),
+    )
+
+    /** Nelle righe dei preferiti il cuore su ogni locandina sarebbe ridondante. */
+    private fun mark(item: Saved, from: SavedList?) = actions.mark(item).takeIf { from != SavedList.FAVORITES }
+
+    fun movie(movie: Movie, from: SavedList? = null, leaves: (Library) -> Boolean = { false }) = HomeCard(
+        key = "m${movie.id}",
+        title = movie.name,
+        image = movie.icon,
+        rating = movie.rating,
+        quality = movies?.quality(movie),
+        progress = movieProgress[movie.id],
+        mark = mark(Saved(SavedKind.MOVIE, movie.id), from),
+        onClick = { open.movie(movie) },
+        options = actions.options(Saved(SavedKind.MOVIE, movie.id), from, leaves),
+    )
+
+    fun series(item: Series, from: SavedList? = null) = HomeCard(
+        key = "s${item.id}",
+        title = item.name,
+        image = item.icon,
+        rating = item.rating,
+        quality = series?.quality(item),
+        mark = mark(Saved(SavedKind.SERIES, item.id), from),
+        onClick = { open.series(item) },
+        options = actions.options(Saved(SavedKind.SERIES, item.id), from),
+    )
+}
+
 /**
  * Le righe della Home. Ciò che non è (ancora) nel catalogo non si mostra: titoli spariti dal server,
  * contenuti per adulti, Replay usciti dall'archivio. Le righe vuote non compaiono.
@@ -65,47 +109,14 @@ fun homeRows(
 ): List<HomeRow> {
     val library = actions.library
 
-    fun channelCard(channel: Channel, inFavorites: Boolean) = HomeCard(
-        key = "c${channel.id}",
-        title = channel.name,
-        image = channel.icon,
-        logo = true,
-        onClick = { open.channel(channel, inFavorites) },
-        options = actions.options(Saved(SavedKind.CHANNEL, channel.id), SavedList.FAVORITES.takeIf { inFavorites }),
-    )
-
-    /** Nelle righe dei preferiti il cuore su ogni locandina sarebbe ridondante. */
-    fun mark(item: Saved, from: SavedList?) = actions.mark(item).takeIf { from != SavedList.FAVORITES }
-
-    fun movieCard(movie: Movie, from: SavedList? = null, leaves: (Library) -> Boolean = { false }) = HomeCard(
-        key = "m${movie.id}",
-        title = movie.name,
-        image = movie.icon,
-        rating = movie.rating,
-        quality = movies?.quality(movie),
-        progress = movieProgress[movie.id],
-        mark = mark(Saved(SavedKind.MOVIE, movie.id), from),
-        onClick = { open.movie(movie) },
-        options = actions.options(Saved(SavedKind.MOVIE, movie.id), from, leaves),
-    )
-
-    fun seriesCard(item: Series, from: SavedList? = null) = HomeCard(
-        key = "s${item.id}",
-        title = item.name,
-        image = item.icon,
-        rating = item.rating,
-        quality = series?.quality(item),
-        mark = mark(Saved(SavedKind.SERIES, item.id), from),
-        onClick = { open.series(item) },
-        options = actions.options(Saved(SavedKind.SERIES, item.id), from),
-    )
+    val cards = HomeCards(movies, movieProgress, series, actions, open)
 
     fun continueCard(entry: Continuing): HomeCard? {
         val progress = WatchProgress(entry.positionMillis, entry.durationMillis).takeIf { it.resumable }
         val drop = Option("Togli da Continua a guardare", removes = true) { remove(entry.key) }
         return when (entry) {
             is Continuing.Film -> movies?.title(entry.movieId)?.let { movie ->
-                movieCard(movie).copy(
+                cards.movie(movie).copy(
                     key = entry.key,
                     subtitle = "Film",
                     progress = progress,
@@ -118,7 +129,7 @@ fun homeRows(
             }
             is Continuing.Show -> series?.title(entry.seriesId)?.let { item ->
                 val episode = "S${entry.season} E${entry.number}"
-                seriesCard(item).copy(
+                cards.series(item).copy(
                     key = entry.key,
                     title = MovieTitles.split(item.name).first,
                     subtitle = if (entry.positionMillis > 0) {
@@ -155,13 +166,13 @@ fun homeRows(
         HomeRow("continue", "Continua a guardare", library.continuing.mapNotNull(::continueCard)),
         HomeRow(
             "recent", "Canali recenti",
-            library.recentChannels.mapNotNull { live?.channel(it) }.map { channelCard(it, false) },
+            library.recentChannels.mapNotNull { live?.channel(it) }.map { cards.channel(it, false) },
             wide = true,
         ),
         HomeRow(
             "channels", "Canali preferiti",
             library.ids(SavedList.FAVORITES, SavedKind.CHANNEL).mapNotNull { live?.channel(it) }
-                .map { channelCard(it, true) },
+                .map { cards.channel(it, true) },
             wide = true,
         ),
         HomeRow(
@@ -171,18 +182,18 @@ fun homeRows(
                 .take(NEW_LIMIT)
                 .map { movie ->
                     // I film visti escono dalle novità.
-                    movieCard(movie, leaves = { Saved(SavedKind.MOVIE, movie.id) in it.watched })
+                    cards.movie(movie, leaves = { Saved(SavedKind.MOVIE, movie.id) in it.watched })
                 }
                 .toList(),
         ),
         HomeRow(
             "new-series", "Serie aggiornate",
-            series?.titlesIn(TitleCatalog.RECENT_ID).orEmpty().take(NEW_LIMIT).map { seriesCard(it) },
+            series?.titlesIn(TitleCatalog.RECENT_ID).orEmpty().take(NEW_LIMIT).map { cards.series(it) },
         ),
-        HomeRow("movies-watch", "Film da vedere", moviesIn(SavedList.WATCHLIST).map { movieCard(it, SavedList.WATCHLIST) }),
-        HomeRow("series-watch", "Serie da vedere", seriesIn(SavedList.WATCHLIST).map { seriesCard(it, SavedList.WATCHLIST) }),
-        HomeRow("movies-favorite", "Film preferiti", moviesIn(SavedList.FAVORITES).map { movieCard(it, SavedList.FAVORITES) }),
-        HomeRow("series-favorite", "Serie preferite", seriesIn(SavedList.FAVORITES).map { seriesCard(it, SavedList.FAVORITES) }),
+        HomeRow("movies-watch", "Film da vedere", moviesIn(SavedList.WATCHLIST).map { cards.movie(it, SavedList.WATCHLIST) }),
+        HomeRow("series-watch", "Serie da vedere", seriesIn(SavedList.WATCHLIST).map { cards.series(it, SavedList.WATCHLIST) }),
+        HomeRow("movies-favorite", "Film preferiti", moviesIn(SavedList.FAVORITES).map { cards.movie(it, SavedList.FAVORITES) }),
+        HomeRow("series-favorite", "Serie preferite", seriesIn(SavedList.FAVORITES).map { cards.series(it, SavedList.FAVORITES) }),
     ).filter { it.cards.isNotEmpty() }
 }
 

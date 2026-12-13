@@ -70,12 +70,13 @@ Obiettivo: Live con guida TV, Film, Serie, ricerca, Preferiti, Da vedere (separa
 - `ui/movies/`, `ui/series/` stato e scheda di film e serie; `data/catalog/TitleCatalog` catalogo di entrambi
 - `data/library/` punto raggiunto in film ed episodi (per account), `Resume` sceglie da dove riprendere una serie; `Library` è l'insieme di Preferiti, Da vedere, canali recenti e Continua a guardare (regole in funzioni pure)
 - `ui/library/` `LibraryViewModel` e `SavedActions` (voci dei menu); `ui/components/OptionsMenu` è il menu contestuale
-- `ui/home/HomeRows` costruisce le righe, `HomeScreen` le disegna
-- In arrivo: `data/recommend/`, `ui/search/`
+- `ui/home/HomeRows` costruisce righe e riquadri (`HomeCards`, usati anche dalla Ricerca), `HomeScreen` e `CardRow` li disegnano
+- `data/catalog/CatalogSearch` la ricerca (funzioni pure); `ui/search/` schermata, tastiera e `SearchViewModel`
+- In arrivo: `data/recommend/`
 
 ## Tappe
 
-0 basi ✅ · 1 login ✅ · 2 Live e player ✅ (da provare con canali veri) · 3 Guida TV e Replay ✅ · 3b Rifiniture ✅ · 3c Anteprima nella lista canali ✅ · 3d Navigazione ✅ · 4 Film ✅ · 5 Serie ✅ (da provare con serie vere) · 6 Preferiti, Da vedere, Continua a guardare (Replay compresi) ✅ · 6b Nuova Home a righe (come su iPad) ✅ (6 e 6b da provare con contenuti veri) · 7 Ricerca · 7b Sottotitoli: impostazioni (dimensione, sfondo…) nelle Impostazioni, e sottotitoli online per i film che non ne hanno (SubDL e OpenSubtitles.com, chiavi inserite nelle Impostazioni, mai nel codice); cast con le foto nelle schede di film e serie, da TMDB (chiave nelle Impostazioni, senza resta il cast scritto), e scegliendo un attore i suoi titoli presenti nel catalogo · 8 Suggeriti · 8b Login con QR · 9 APK firmato · dopo: promemoria dalla guida per i programmi futuri (le notifiche sulla Fire TV potrebbero essere limitate: verificare)
+0 basi ✅ · 1 login ✅ · 2 Live e player ✅ (da provare con canali veri) · 3 Guida TV e Replay ✅ · 3b Rifiniture ✅ · 3c Anteprima nella lista canali ✅ · 3d Navigazione ✅ · 4 Film ✅ · 5 Serie ✅ (da provare con serie vere) · 6 Preferiti, Da vedere, Continua a guardare (Replay compresi) ✅ · 6b Nuova Home a righe (come su iPad) ✅ (6 e 6b da provare con contenuti veri) · 7 Ricerca ✅ (da provare aprendo un canale) · 7b Sottotitoli: impostazioni (dimensione, sfondo…) nelle Impostazioni, e sottotitoli online per i film che non ne hanno (SubDL e OpenSubtitles.com, chiavi inserite nelle Impostazioni, mai nel codice); cast con le foto nelle schede di film e serie, da TMDB (chiave nelle Impostazioni, senza resta il cast scritto), e scegliendo un attore i suoi titoli presenti nel catalogo · 8 Suggeriti · 8b Login con QR · 9 APK firmato · dopo: promemoria dalla guida per i programmi futuri (le notifiche sulla Fire TV potrebbero essere limitate: verificare)
 
 Prima di iniziare ogni tappa si chiede conferma all'utente.
 
@@ -95,7 +96,7 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 - Un account per dispositivo; dati inseriti con la tastiera a schermo
 - Suggeriti senza TMDB; eventuale chiave inseribile nelle impostazioni
 - Filtro contenuti per adulti attivo di default
-- L'app si apre sulla Home (TV, Film, Serie, Impostazioni). Il video non parte mai da solo: dopo il tasto Home o lo standby si torna alla lista canali
+- L'app si apre sulla Home (lente di ricerca, TV, Film, Serie, Impostazioni). Il video non parte mai da solo: dopo il tasto Home o lo standby si torna alla lista canali
 - Nel player: su/giù cambiano canale, sinistra apre la lista, OK le informazioni, Indietro torna all'anteprima
 - Sulle categorie ◀ non faceva nulla: ora premuto due volte porta alla prima categoria (avviso dopo la prima)
 - Nelle barre informazioni il titolo del programma si mostra sempre per intero; codec, audio e Replay sono etichette sulla riga del canale
@@ -130,6 +131,14 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 - Da Continua a guardare il video parte subito e alla chiusura si torna alla Home; anche un canale scelto in Home va a schermo intero e Indietro torna alla Home
 - Indietro dalle righe torna alle sezioni
 
+## Ricerca
+
+- Si apre solo dalla Home (riquadro con la lente). Tastiera nell'app in ordine alfabetico, non quella Fire TV; risultati in tre righe: Canali, Film, Serie TV
+- Solo i nomi (niente guida TV), da 2 lettere, senza badare ad accenti, maiuscole e punteggiatura; servono tutte le parole; prima i nomi che iniziano così. Al massimo 60 per riga
+- Film e serie: una sola versione per titolo e anno (le altre nella scheda)
+- Ciò che si apre da un risultato, chiuso, riporta alla Ricerca sullo stesso risultato; un canale va a schermo intero
+- Indietro: dai risultati alla tastiera, dalla tastiera alla Home. Il testo scritto resta finché l'app è aperta
+
 ## Film
 
 - Categorie a sinistra e griglia di locandine (5 colonne), con il voto sulla locandina. Niente righe di aiuto sui tasti sopra le categorie. Tornando alle categorie la griglia ricomincia dal primo film; solo chiudendo la scheda si ritrova il film aperto. Prime categorie: «Aggiunti di recente» (300, una versione per titolo) e «Tutti i film»; ordine sempre dal più recente
@@ -161,6 +170,7 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 
 ## Ancora da provare
 
+- Ricerca: aprire un canale dai risultati e tornare indietro (anche passando da guida e Replay); errore di caricamento con «Riprova»
 - Film: salti ripetuti, scelta tra più tracce audio, schermate di errore, formati `.mkv` e `.avi`, margine dei sottotitoli
 - Con il telecomando vero (finora tasti inviati via ADB), compresi play/pausa, riavvolgi e avanti
 - Pausa lunga nel Replay

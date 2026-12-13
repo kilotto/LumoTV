@@ -13,7 +13,12 @@ import it.michele.lumo.data.xtream.Movie
 import it.michele.lumo.data.xtream.Programme
 import it.michele.lumo.data.xtream.Series
 import it.michele.lumo.ui.components.rememberNow
+import it.michele.lumo.ui.home.HomeCards
 import it.michele.lumo.ui.home.HomeOpen
+import it.michele.lumo.ui.search.SearchScreen
+import it.michele.lumo.ui.search.SearchViewModel
+import it.michele.lumo.ui.search.searchRows
+import it.michele.lumo.data.xtream.XtreamCredentials
 import it.michele.lumo.ui.home.HomeSpot
 import it.michele.lumo.ui.home.homeRows
 import it.michele.lumo.ui.library.LibraryViewModel
@@ -58,6 +63,7 @@ class MainActivity : ComponentActivity() {
     private val moviesViewModel: MoviesViewModel by viewModels()
     private val seriesViewModel: SeriesViewModel by viewModels()
     private val libraryViewModel: LibraryViewModel by viewModels()
+    private val searchViewModel: SearchViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -101,16 +107,34 @@ class MainActivity : ComponentActivity() {
         val spot = remember { mutableStateOf<HomeSpot?>(null) }
         val homeColumn = rememberLazyListState()
         val scope = rememberCoroutineScope()
+        // La sezione è stata aperta da un risultato della Ricerca: si torna lì invece che alla Home.
+        var fromSearch by rememberSaveable { mutableStateOf(false) }
+        val searchSpot = remember { mutableStateOf<HomeSpot?>(null) }
+        val searchColumn = rememberLazyListState()
 
         fun goHome() {
             fromHome = false
             direct = false
+            fromSearch = false
             section = null
+        }
+        /** Si chiude ciò che era stato aperto dalla Home o dalla Ricerca. */
+        fun leave() {
+            if (fromSearch) {
+                fromHome = false
+                direct = false
+                fromSearch = false
+                section = Section.SEARCH
+            } else {
+                goHome()
+            }
         }
         fun open(target: Section) {
             lastSection = target
             fromHome = false
             direct = false
+            fromSearch = false
+            if (target == Section.SEARCH) searchSpot.value = null
             liveViewModel.backToList()
             moviesViewModel.closeAll()
             seriesViewModel.closeAll()
@@ -133,6 +157,46 @@ class MainActivity : ComponentActivity() {
             moveFavorite = libraryViewModel::moveFavorite,
             restoreFavorites = libraryViewModel::restoreFavorites,
         )
+
+        val opener = object : HomeOpen {
+            private fun show(target: Section, playNow: Boolean) {
+                fromSearch = section == Section.SEARCH
+                fromHome = true
+                direct = playNow
+                section = target
+            }
+
+            override fun channel(channel: Channel, inFavorites: Boolean) {
+                liveViewModel.watchFromHome(channel.id, inFavorites)
+                show(Section.LIVE, playNow = true)
+            }
+
+            override fun replay(channel: Channel, programme: Programme, fromMillis: Long) {
+                liveViewModel.resumeReplay(channel, programme, fromMillis)
+                show(Section.LIVE, playNow = true)
+            }
+
+            override fun movie(movie: Movie) {
+                moviesViewModel.open(movie)
+                show(Section.MOVIES, playNow = false)
+            }
+
+            override fun resumeMovie(movie: Movie) {
+                moviesViewModel.open(movie)
+                moviesViewModel.play(fromStart = false)
+                show(Section.MOVIES, playNow = true)
+            }
+
+            override fun series(series: Series) {
+                seriesViewModel.open(series)
+                show(Section.SERIES, playNow = false)
+            }
+
+            override fun resumeSeries(series: Series, episodeId: String) {
+                seriesViewModel.openAndPlay(series, episodeId)
+                show(Section.SERIES, playNow = true)
+            }
+        }
 
         // Finché l'abbonamento non è verificato si vede lo stato della connessione.
         if (home.account == null || section == Section.SETTINGS) {
@@ -157,7 +221,7 @@ class MainActivity : ComponentActivity() {
                 onWatched = libraryViewModel::movieWatched,
                 fromHome = fromHome,
                 direct = direct,
-                onHome = ::goHome,
+                onHome = ::leave,
             )
             return
         }
@@ -171,7 +235,34 @@ class MainActivity : ComponentActivity() {
                 onCompleted = { libraryViewModel.setWatched(Saved(SavedKind.SERIES, it), true) },
                 fromHome = fromHome,
                 direct = direct,
-                onHome = ::goHome,
+                onHome = ::leave,
+            )
+            return
+        }
+        if (section == Section.SEARCH) {
+            val live by liveViewModel.state.collectAsStateWithLifecycle()
+            val movies by moviesViewModel.state.collectAsStateWithLifecycle()
+            val series by seriesViewModel.state.collectAsStateWithLifecycle()
+            val search by searchViewModel.state.collectAsStateWithLifecycle()
+            LoadCatalogs(home.credentials)
+            LaunchedEffect(home.credentials, live.catalog, movies.catalog, series.catalog) {
+                searchViewModel.setCatalogs(home.credentials, live.catalog, movies.catalog, series.catalog)
+            }
+            val rows = remember(search.results, movies.progress, library) {
+                val cards = HomeCards(movies.catalog, movies.progress, series.catalog, actions, opener)
+                searchRows(search.results, cards)
+            }
+            SearchScreen(
+                query = search.query,
+                answered = search.results.query,
+                rows = rows,
+                loading = live.catalog == null || movies.catalog == null || series.catalog == null,
+                error = live.error ?: movies.error ?: series.error,
+                spot = searchSpot,
+                column = searchColumn,
+                onQuery = searchViewModel::setQuery,
+                onRetry = { scope.launch { retryCatalogs(home.credentials) } },
+                onBack = ::goHome,
             )
             return
         }
@@ -179,50 +270,7 @@ class MainActivity : ComponentActivity() {
             val live by liveViewModel.state.collectAsStateWithLifecycle()
             val movies by moviesViewModel.state.collectAsStateWithLifecycle()
             val series by seriesViewModel.state.collectAsStateWithLifecycle()
-            // Un catalogo alla volta: alcuni server non gradiscono due richieste insieme.
-            LaunchedEffect(home.credentials) {
-                liveViewModel.load(home.credentials)?.join()
-                moviesViewModel.load(home.credentials)?.join()
-                seriesViewModel.load(home.credentials)?.join()
-            }
-            val opener = object : HomeOpen {
-                private fun show(target: Section, playNow: Boolean) {
-                    fromHome = true
-                    direct = playNow
-                    section = target
-                }
-
-                override fun channel(channel: Channel, inFavorites: Boolean) {
-                    liveViewModel.watchFromHome(channel.id, inFavorites)
-                    show(Section.LIVE, playNow = true)
-                }
-
-                override fun replay(channel: Channel, programme: Programme, fromMillis: Long) {
-                    liveViewModel.resumeReplay(channel, programme, fromMillis)
-                    show(Section.LIVE, playNow = true)
-                }
-
-                override fun movie(movie: Movie) {
-                    moviesViewModel.open(movie)
-                    show(Section.MOVIES, playNow = false)
-                }
-
-                override fun resumeMovie(movie: Movie) {
-                    moviesViewModel.open(movie)
-                    moviesViewModel.play(fromStart = false)
-                    show(Section.MOVIES, playNow = true)
-                }
-
-                override fun series(series: Series) {
-                    seriesViewModel.open(series)
-                    show(Section.SERIES, playNow = false)
-                }
-
-                override fun resumeSeries(series: Series, episodeId: String) {
-                    seriesViewModel.openAndPlay(series, episodeId)
-                    show(Section.SERIES, playNow = true)
-                }
-            }
+            LoadCatalogs(home.credentials)
             val now = rememberNow()
             val rows = remember(live.catalog, movies.catalog, movies.progress, series.catalog, library, now) {
                 homeRows(
@@ -245,19 +293,7 @@ class MainActivity : ComponentActivity() {
                 spot = spot,
                 column = homeColumn,
                 onOpen = ::open,
-                onRetry = {
-                    scope.launch {
-                        if (liveViewModel.state.value.error != null) {
-                            liveViewModel.reload()
-                            liveViewModel.load(home.credentials)?.join()
-                        }
-                        if (moviesViewModel.state.value.error != null) {
-                            moviesViewModel.reload()
-                            moviesViewModel.load(home.credentials)?.join()
-                        }
-                        if (seriesViewModel.state.value.error != null) seriesViewModel.reload()
-                    }
-                },
+                onRetry = { scope.launch { retryCatalogs(home.credentials) } },
             )
             return
         }
@@ -267,7 +303,10 @@ class MainActivity : ComponentActivity() {
         val replay = live.replay
         // Tornati alla lista, lo schermo intero successivo non riporta più alla Home.
         LaunchedEffect(live.fullscreen, live.replay) {
-            if (!live.fullscreen && live.replay == null) direct = false
+            if (!live.fullscreen && live.replay == null) {
+                direct = false
+                fromSearch = false
+            }
         }
         val guide: @Composable (Boolean) -> Unit = { fromFullscreen ->
             live.guide?.let {
@@ -288,9 +327,9 @@ class MainActivity : ComponentActivity() {
                 replay = replay,
                 serverTimeZone = home.account.serverTimeZone,
                 onExit = {
-                    val leave = direct
+                    val back = direct
                     liveViewModel.stopReplay()
-                    if (leave) goHome()
+                    if (back) leave()
                 },
                 onStop = liveViewModel::backToList,
                 onProgress = { position, finished ->
@@ -303,12 +342,35 @@ class MainActivity : ComponentActivity() {
                 state = live,
                 viewModel = liveViewModel,
                 guide = guide,
-                onHome = ::goHome,
+                onHome = ::leave,
                 actions = actions,
                 onWatched = libraryViewModel::channelWatched,
                 direct = direct,
             )
         }
+    }
+
+    /** Home e Ricerca usano i tre cataloghi: uno alla volta, alcuni server non ne gradiscono due insieme. */
+    @Composable
+    private fun LoadCatalogs(credentials: XtreamCredentials) {
+        LaunchedEffect(credentials) {
+            liveViewModel.load(credentials)?.join()
+            moviesViewModel.load(credentials)?.join()
+            seriesViewModel.load(credentials)?.join()
+        }
+    }
+
+    /** Riscarica solo i cataloghi che non sono arrivati, sempre uno alla volta. */
+    private suspend fun retryCatalogs(credentials: XtreamCredentials) {
+        if (liveViewModel.state.value.error != null) {
+            liveViewModel.reload()
+            liveViewModel.load(credentials)?.join()
+        }
+        if (moviesViewModel.state.value.error != null) {
+            moviesViewModel.reload()
+            moviesViewModel.load(credentials)?.join()
+        }
+        if (seriesViewModel.state.value.error != null) seriesViewModel.reload()
     }
 
     /** "Continua a guardare" segue ciò che la scheda della serie proporrebbe adesso. */
