@@ -1,0 +1,274 @@
+package it.michele.lumo.ui.movies
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import it.michele.lumo.data.xtream.Movie
+import it.michele.lumo.ui.components.LumoButton
+import it.michele.lumo.ui.components.TvRow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** Categorie a sinistra, locandine a destra. ▶ entra nella griglia, ◀ dalla prima colonna torna. */
+@Composable
+fun MoviesScreen(
+    state: MoviesState,
+    categoryState: LazyListState,
+    gridState: LazyGridState,
+    onCategory: (String) -> Unit,
+    onOpen: (Movie) -> Unit,
+    onLeaveGrid: () -> Unit,
+    onReload: () -> Unit,
+    onHome: () -> Unit,
+) {
+    val catalog = state.catalog
+    if (catalog == null || catalog.isEmpty) {
+        MoviesMessage(state, onReload, onHome)
+        return
+    }
+
+    val movies = state.movies
+    val categories = catalog.categories
+    val categoryIndex = categories.indexOfFirst { it.id == state.categoryId }.coerceAtLeast(0)
+    val lastIndex = movies.indexOfFirst { it.id == state.lastMovieId }
+
+    val categoryFocus = remember { FocusRequester() }
+    val topFocus = remember { FocusRequester() }
+    val gridFocus = remember { FocusRequester() }
+    var target by remember(state.categoryId) { mutableIntStateOf(lastIndex.coerceAtLeast(0)) }
+    var inGrid by remember { mutableStateOf(lastIndex >= 0) }
+    var focusedCategory by remember { mutableIntStateOf(categoryIndex) }
+    // Primo ◀ sulle categorie: compare l'avviso; il secondo, finché c'è, porta in cima.
+    var topArmed by remember { mutableStateOf(false) }
+    LaunchedEffect(topArmed) {
+        if (topArmed) {
+            delay(TOP_HINT_MILLIS)
+            topArmed = false
+        }
+    }
+    val scope = rememberCoroutineScope()
+
+    fun focusGrid() = scope.launch {
+        if (movies.isEmpty()) return@launch
+        if (gridState.layoutInfo.visibleItemsInfo.none { it.index == target }) {
+            gridState.scrollToItem(target)
+            withFrameNanos { }
+        }
+        gridFocus.requestFocus()
+    }
+
+    fun focusCategory() = scope.launch {
+        if (categoryState.layoutInfo.visibleItemsInfo.none { it.index == categoryIndex }) {
+            categoryState.scrollToItem(categoryIndex)
+            withFrameNanos { }
+        }
+        categoryFocus.requestFocus()
+    }
+
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        if (inGrid) focusGrid() else focusCategory()
+    }
+    // Indietro: dalle locandine alle categorie, dalle categorie alla Home.
+    BackHandler { if (inGrid) focusCategory() else onHome() }
+
+    Row(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 24.dp)) {
+        // Il margine in alto allinea le categorie alle locandine.
+        Column(Modifier.width(240.dp).fillMaxHeight().padding(top = 8.dp)) {
+            LazyColumn(
+                state = categoryState,
+                modifier = Modifier
+                    .weight(1f)
+                    .focusGroup()
+                    .onPreviewKeyEvent { event ->
+                        val down = event.type == KeyEventType.KeyDown
+                        when (event.key) {
+                            Key.DirectionRight -> if (down) focusGrid()
+                            Key.DirectionLeft -> if (down && event.nativeKeyEvent.repeatCount == 0) {
+                                when {
+                                    focusedCategory == 0 -> Unit
+                                    topArmed -> {
+                                        topArmed = false
+                                        scope.launch {
+                                            categoryState.scrollToItem(0)
+                                            withFrameNanos { }
+                                            topFocus.requestFocus()
+                                        }
+                                    }
+                                    else -> topArmed = true
+                                }
+                            }
+                            // Agli estremi il focus non deve saltare sulle locandine.
+                            Key.DirectionUp -> return@onPreviewKeyEvent focusedCategory == 0
+                            Key.DirectionDown -> return@onPreviewKeyEvent focusedCategory == categories.lastIndex
+                            else -> return@onPreviewKeyEvent false
+                        }
+                        true
+                    },
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                itemsIndexed(categories, key = { _, it -> it.id }) { index, category ->
+                    val selected = category.id == state.categoryId
+                    TvRow(
+                        onClick = { focusGrid() },
+                        selected = selected,
+                        modifier = (if (selected) Modifier.focusRequester(categoryFocus) else Modifier)
+                            .then(if (index == 0) Modifier.focusRequester(topFocus) else Modifier)
+                            .padding(horizontal = 4.dp)
+                            .onFocusChanged {
+                                if (it.isFocused) {
+                                    // Tornando alle categorie, la griglia ricomincia dal primo film.
+                                    if (inGrid) {
+                                        target = 0
+                                        scope.launch { gridState.scrollToItem(0) }
+                                        onLeaveGrid()
+                                    }
+                                    inGrid = false
+                                    if (focusedCategory != index) topArmed = false
+                                    focusedCategory = index
+                                    if (!selected) {
+                                        onCategory(category.id)
+                                        scope.launch { gridState.scrollToItem(0) }
+                                    }
+                                }
+                            },
+                    ) {
+                        Text(category.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+            // In fondo, per non spostare le categorie quando compare.
+            if (topArmed) {
+                Text(
+                    "Premi ancora ◀ per andare in cima",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 12.dp, top = 8.dp),
+                )
+            }
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(COLUMNS),
+            state = gridState,
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 16.dp)
+                .focusGroup()
+                .onFocusChanged {
+                    if (it.hasFocus) {
+                        inGrid = true
+                        topArmed = false
+                    }
+                },
+            // Margine per la locandina ingrandita.
+            contentPadding = PaddingValues(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            itemsIndexed(movies, key = { _, it -> it.id }) { index, movie ->
+                PosterCard(
+                    movie = movie,
+                    progress = state.progress[movie.id],
+                    quality = state.qualities[movie.id] ?: remember(movie.id) { catalog.quality(movie) },
+                    onClick = { onOpen(movie) },
+                    modifier = (if (index == target) Modifier.focusRequester(gridFocus) else Modifier)
+                        .onFocusChanged { if (it.isFocused) target = index }
+                        .onPreviewKeyEvent { event ->
+                            val down = event.type == KeyEventType.KeyDown
+                            when (event.key) {
+                                Key.DirectionLeft -> {
+                                    if (index % COLUMNS != 0) return@onPreviewKeyEvent false
+                                    if (down) focusCategory()
+                                }
+                                // Ai bordi il focus non deve finire sulle categorie.
+                                Key.DirectionRight ->
+                                    return@onPreviewKeyEvent index % COLUMNS == COLUMNS - 1 || index == movies.lastIndex
+                                Key.DirectionUp -> return@onPreviewKeyEvent index < COLUMNS
+                                Key.DirectionDown -> {
+                                    if (index + COLUMNS <= movies.lastIndex) return@onPreviewKeyEvent false
+                                    // L'ultima riga può essere incompleta: si va sull'ultimo film.
+                                    if (down && index / COLUMNS < movies.lastIndex / COLUMNS) {
+                                        target = movies.lastIndex
+                                        scope.launch {
+                                            // Il richiedente del focus passa alla nuova riga al fotogramma dopo.
+                                            withFrameNanos { }
+                                            focusGrid()
+                                        }
+                                    }
+                                }
+                                else -> return@onPreviewKeyEvent false
+                            }
+                            true
+                        },
+                )
+            }
+        }
+    }
+}
+
+private const val COLUMNS = 5
+private const val TOP_HINT_MILLIS = 3_000L
+
+@Composable
+private fun MoviesMessage(state: MoviesState, onReload: () -> Unit, onHome: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    BackHandler { onHome() }
+    val error = state.error
+    val loading = state.catalog == null && error == null
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 58.dp, vertical = 48.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(
+            when {
+                loading -> "Carico i film…"
+                error != null -> error.title
+                else -> "Nessun film disponibile"
+            },
+            style = MaterialTheme.typography.headlineMedium,
+        )
+        if (error != null) Text(error.hint)
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            LumoButton("Riprova", onReload, Modifier.focusRequester(focus))
+            LumoButton("Home", onHome)
+        }
+    }
+}

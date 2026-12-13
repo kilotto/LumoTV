@@ -1,14 +1,5 @@
 package it.michele.lumo.data.xtream
 
-import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.json.DecodeSequenceMode
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.decodeToSequence
-import java.io.IOException
 import java.io.InputStream
 
 data class Category(val id: String, val name: String)
@@ -25,18 +16,14 @@ data class Channel(
     val hasArchive: Boolean get() = archiveDays > 0
 }
 
-/**
- * Legge gli elenchi un elemento alla volta (possono essere molto grandi).
- * Un elemento malformato viene saltato senza far fallire tutta la lista.
- */
 object LiveParser {
-    fun categories(stream: InputStream): List<Category> = list(stream) { item ->
-        val id = item.string("category_id") ?: return@list null
+    fun categories(stream: InputStream): List<Category> = jsonList(stream) { item ->
+        val id = item.string("category_id") ?: return@jsonList null
         Category(id, item.string("category_name") ?: "Senza nome")
     }
 
-    fun channels(stream: InputStream): List<Channel> = list(stream) { item ->
-        val id = item.string("stream_id")?.toIntOrNull() ?: return@list null
+    fun channels(stream: InputStream): List<Channel> = jsonList(stream) { item ->
+        val id = item.string("stream_id")?.toIntOrNull() ?: return@jsonList null
         Channel(
             id = id,
             number = item.string("num")?.toIntOrNull() ?: 0,
@@ -51,18 +38,4 @@ object LiveParser {
             },
         )
     }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    private fun <T : Any> list(stream: InputStream, map: (JsonObject) -> T?): List<T> = try {
-        Json.decodeToSequence(stream, JsonElement.serializer(), DecodeSequenceMode.ARRAY_WRAPPED)
-            .mapNotNull { (it as? JsonObject)?.let(map) }
-            .toList()
-    } catch (e: IOException) {
-        throw e // errore di rete, lo gestisce il client
-    } catch (e: RuntimeException) {
-        throw XtreamError.InvalidResponse
-    }
-
-    private fun JsonObject.string(key: String): String? =
-        (this[key] as? JsonPrimitive)?.contentOrNull?.trim()?.ifEmpty { null }
 }

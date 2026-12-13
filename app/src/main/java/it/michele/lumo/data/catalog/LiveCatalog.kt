@@ -3,6 +3,9 @@ package it.michele.lumo.data.catalog
 import it.michele.lumo.data.xtream.Category
 import it.michele.lumo.data.xtream.Channel
 
+/** Nomi di categorie e titoli per adulti. */
+internal val ADULT = Regex("xxx|adult|porn|18\\s*\\+|\\+\\s*18", RegexOption.IGNORE_CASE)
+
 /** Categorie e canali da mostrare. La prima categoria è sempre "Tutti i canali". */
 class LiveCatalog private constructor(
     val categories: List<Category>,
@@ -17,8 +20,6 @@ class LiveCatalog private constructor(
 
     companion object {
         const val ALL_ID = "lumo.all"
-
-        private val ADULT = Regex("xxx|adult|porn|18\\s*\\+|\\+\\s*18", RegexOption.IGNORE_CASE)
 
         fun build(categories: List<Category>, channels: List<Channel>, hideAdult: Boolean = true): LiveCatalog {
             val hidden = if (hideAdult) {
