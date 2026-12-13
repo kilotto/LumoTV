@@ -36,8 +36,15 @@ data class LiveState(
     val replay: ReplayState? = null,
     /** Programma in onda e successivi dei canali già visitati. */
     val epg: Map<Int, List<Programme>> = emptyMap(),
+    /** Numeri dei canali preferiti, dal più recente. */
+    val favorites: List<Int> = emptyList(),
 ) {
-    val channels: List<Channel> get() = catalog?.channels(categoryId).orEmpty()
+    val channels: List<Channel>
+        get() = when {
+            catalog == null -> emptyList()
+            categoryId == LiveCatalog.FAVORITES_ID -> favorites.mapNotNull(catalog::channel)
+            else -> catalog.channels(categoryId)
+        }
 }
 
 /** [programmes] è null mentre si carica; [focus] è l'inizio del programma scelto. */
@@ -48,7 +55,8 @@ data class GuideState(
     val focus: Long? = null,
 )
 
-data class ReplayState(val channel: Channel, val programme: Programme)
+/** [startMillis] è il punto da cui ripartire, dall'inizio del programma. */
+data class ReplayState(val channel: Channel, val programme: Programme, val startMillis: Long = 0)
 
 class LiveViewModel(application: Application) : AndroidViewModel(application) {
     private val client = XtreamClient()
@@ -63,17 +71,54 @@ class LiveViewModel(application: Application) : AndroidViewModel(application) {
     private val _state = MutableStateFlow(LiveState())
     val state: StateFlow<LiveState> = _state.asStateFlow()
 
-    /** Scarica il catalogo una volta per account. */
-    fun load(account: XtreamCredentials) {
-        if (account == credentials) return
+    /** Scarica il catalogo una volta per account. Restituisce lo scaricamento, per chi vuole aspettarlo. */
+    fun load(account: XtreamCredentials): Job? {
+        if (account == credentials) return job
         credentials = account
         epgFetched.clear()
         guideJob?.cancel()
         _state.value = LiveState(
             categoryId = preferences.getString(KEY_CATEGORY, null) ?: LiveCatalog.ALL_ID,
             lastChannelId = preferences.getInt(KEY_CHANNEL, -1).takeIf { it >= 0 },
+            favorites = _state.value.favorites,
         )
         reload()
+        return job
+    }
+
+    /**
+     * Con i Preferiti a schermo l'elenco cambia sotto il player: il canale in anteprima resta quello,
+     * e se è lui a essere tolto l'anteprima si chiude.
+     */
+    fun setFavorites(ids: List<Int>) = _state.update { state ->
+        val next = state.copy(favorites = ids)
+        val watched = state.playing?.let { state.channels.getOrNull(it)?.id } ?: return@update next
+        val index = next.channels.indexOfFirst { it.id == watched }
+        if (index >= 0) next.copy(playing = index) else next.copy(playing = null, fullscreen = false, guide = null)
+    }
+
+    /** Dalla Home: il canale a schermo intero, nell'elenco dei preferiti o in quello di tutti. */
+    fun watchFromHome(channelId: Int, inFavorites: Boolean) {
+        closeGuide()
+        selectCategory(if (inFavorites) LiveCatalog.FAVORITES_ID else LiveCatalog.ALL_ID)
+        val index = _state.value.channels.indexOfFirst { it.id == channelId }
+        if (index < 0) return
+        _state.update { it.copy(replay = null) }
+        play(index)
+        setFullscreen(true)
+    }
+
+    /** Dalla Home: un Replay lasciato a metà. */
+    fun resumeReplay(channel: Channel, programme: Programme, startMillis: Long) {
+        closeGuide()
+        _state.update {
+            it.copy(
+                replay = ReplayState(channel, programme, startMillis),
+                playing = null,
+                fullscreen = false,
+                lastChannelId = channel.id,
+            )
+        }
     }
 
     fun reload() {

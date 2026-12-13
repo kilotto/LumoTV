@@ -79,7 +79,6 @@ fun LiveInfo(
                 ) {
                     Text(
                         listOfNotNull(
-                            channel.number.takeIf { it > 0 }?.toString(),
                             channel.name,
                             categoryName.ifEmpty { null },
                         ).joinToString("  ·  "),
@@ -149,7 +148,7 @@ fun PreviewInfo(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                listOfNotNull(channel.number.takeIf { it > 0 }?.toString(), channel.name).joinToString("  ·  "),
+                channel.name,
                 style = MaterialTheme.typography.labelLarge,
                 color = muted,
                 maxLines = 1,

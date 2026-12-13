@@ -20,7 +20,7 @@ class LiveCatalogTest {
 
     @Test fun nascondeAdultiECategorieVuote() {
         val catalog = LiveCatalog.build(categories, channels)
-        assertEquals(listOf("Tutti i canali", "Notizie"), catalog.categories.map { it.name })
+        assertEquals(listOf("Preferiti", "Tutti i canali", "Notizie"), catalog.categories.map { it.name })
         assertEquals(listOf(10), catalog.channels(LiveCatalog.ALL_ID).map { it.id })
         assertEquals(listOf(10), catalog.channels("1").map { it.id })
     }

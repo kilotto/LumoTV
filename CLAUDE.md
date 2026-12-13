@@ -68,12 +68,14 @@ Obiettivo: Live con guida TV, Film, Serie, ricerca, Preferiti, Da vedere (separa
 - `ui/login/`, `ui/home/`, `ui/live/` (lista canali, player, Replay), `ui/guide/` (guida TV), `ui/settings/` (Account)
 - `ui/posters/` griglia con categorie, locandine e pezzi delle schede, comuni a Film e Serie; `ui/video/` player di film ed episodi
 - `ui/movies/`, `ui/series/` stato e scheda di film e serie; `data/catalog/TitleCatalog` catalogo di entrambi
-- `data/library/` punto raggiunto in film ed episodi (per account), `Resume` sceglie da dove riprendere una serie
+- `data/library/` punto raggiunto in film ed episodi (per account), `Resume` sceglie da dove riprendere una serie; `Library` è l'insieme di Preferiti, Da vedere, canali recenti e Continua a guardare (regole in funzioni pure)
+- `ui/library/` `LibraryViewModel` e `SavedActions` (voci dei menu); `ui/components/OptionsMenu` è il menu contestuale
+- `ui/home/HomeRows` costruisce le righe, `HomeScreen` le disegna
 - In arrivo: `data/recommend/`, `ui/search/`
 
 ## Tappe
 
-0 basi ✅ · 1 login ✅ · 2 Live e player ✅ (da provare con canali veri) · 3 Guida TV e Replay ✅ · 3b Rifiniture ✅ · 3c Anteprima nella lista canali ✅ · 3d Navigazione ✅ · 4 Film ✅ · 5 Serie ✅ (da provare con serie vere) · 6 Preferiti, Da vedere, Continua a guardare (Replay compresi) · 6b Nuova Home a righe (come su iPad) · 7 Ricerca · 7b Sottotitoli: impostazioni (dimensione, sfondo…) nelle Impostazioni, e sottotitoli online per i film che non ne hanno (SubDL e OpenSubtitles.com, chiavi inserite nelle Impostazioni, mai nel codice); cast con le foto nelle schede di film e serie, da TMDB (chiave nelle Impostazioni, senza resta il cast scritto), e scegliendo un attore i suoi titoli presenti nel catalogo · 8 Suggeriti · 8b Login con QR · 9 APK firmato · dopo: promemoria dalla guida per i programmi futuri (le notifiche sulla Fire TV potrebbero essere limitate: verificare)
+0 basi ✅ · 1 login ✅ · 2 Live e player ✅ (da provare con canali veri) · 3 Guida TV e Replay ✅ · 3b Rifiniture ✅ · 3c Anteprima nella lista canali ✅ · 3d Navigazione ✅ · 4 Film ✅ · 5 Serie ✅ (da provare con serie vere) · 6 Preferiti, Da vedere, Continua a guardare (Replay compresi) ✅ · 6b Nuova Home a righe (come su iPad) ✅ (6 e 6b da provare con contenuti veri) · 7 Ricerca · 7b Sottotitoli: impostazioni (dimensione, sfondo…) nelle Impostazioni, e sottotitoli online per i film che non ne hanno (SubDL e OpenSubtitles.com, chiavi inserite nelle Impostazioni, mai nel codice); cast con le foto nelle schede di film e serie, da TMDB (chiave nelle Impostazioni, senza resta il cast scritto), e scegliendo un attore i suoi titoli presenti nel catalogo · 8 Suggeriti · 8b Login con QR · 9 APK firmato · dopo: promemoria dalla guida per i programmi futuri (le notifiche sulla Fire TV potrebbero essere limitate: verificare)
 
 Prima di iniziare ogni tappa si chiede conferma all'utente.
 
@@ -106,6 +108,27 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 - Sulle locandine: voto in basso a sinistra, qualità in alto a sinistra, come nella versione Apple; sotto solo il titolo
 - Nelle righe della scheda il titolo è più grande e staccato dalla copertina
 - Tornando alle categorie la griglia ricomincia dal primo elemento
+
+## Preferiti, Da vedere, Continua a guardare
+
+- Menu su una locandina apre le voci; nelle schede ci sono i pulsanti. Sui canali si tiene premuto OK (Menu resta la guida TV)
+- Segno sulla locandina in alto a destra (cuore preferiti, segnalibro da vedere), spunta in basso a destra se visto; nella riga Home dei preferiti niente cuore
+- Categorie "Visti" (Film) e "Completate" (Serie) come nella versione Apple; i film si segnano anche a mano dal menu, le serie episodio per episodio. Rivedere una serie non la toglie da Completate
+- Canali preferiti riordinabili: OK tenuto premuto, Sposta, su/giù, OK conferma, Indietro annulla
+- I numeri dei canali non si mostrano (il telecomando Fire TV non li digita)
+- I canali vanno solo nei Preferiti. Mettere un titolo nei Preferiti lo toglie da Da vedere; lo toglie anche finire il film o tutta la serie
+- Preferiti (e Da vedere per film e serie) sono le prime categorie di ogni sezione, anche se vuote
+- Continua a guardare: film e Replay a metà, per le serie l'episodio a metà o il prossimo. «Togli da Continua a guardare» toglie solo la voce, il punto raggiunto resta
+- Un Replay esce dall'elenco quando finisce o quando esce dall'archivio; si riprende dal minuto
+- Un canale entra nei recenti dopo 10 secondi di visione (così lo zapping non li riempie)
+- Quando una voce di menu toglie l'elemento da sotto il focus, il focus va **prima** sul vicino
+
+## Home
+
+- Sezioni in alto, sotto le righe: Continua a guardare, Canali recenti, Canali preferiti, Nuovi film, Serie aggiornate, Film e Serie da vedere, Film e Serie preferite. Le righe vuote non compaiono
+- La Home scarica i tre cataloghi, uno alla volta
+- Da Continua a guardare il video parte subito e alla chiusura si torna alla Home; anche un canale scelto in Home va a schermo intero e Indietro torna alla Home
+- Indietro dalle righe torna alle sezioni
 
 ## Film
 

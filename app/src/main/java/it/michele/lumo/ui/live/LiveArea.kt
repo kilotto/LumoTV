@@ -40,6 +40,8 @@ import it.michele.lumo.player.LivePlayer
 import it.michele.lumo.player.PlaybackState
 import it.michele.lumo.ui.components.rememberNow
 import kotlinx.coroutines.delay
+import androidx.compose.runtime.rememberUpdatedState
+import it.michele.lumo.ui.library.SavedActions
 
 /** Misure della lista con anteprima, in dp su uno schermo TV di 960 × 540. */
 object PreviewLayout {
@@ -61,6 +63,10 @@ fun LiveArea(
     viewModel: LiveViewModel,
     guide: @Composable (fromFullscreen: Boolean) -> Unit,
     onHome: () -> Unit,
+    actions: SavedActions,
+    onWatched: (channelId: Int) -> Unit,
+    /** Lo schermo intero è stato aperto dalla Home: uscendo si torna lì. */
+    direct: Boolean,
 ) {
     val channels = state.channels
     val playing = state.playing
@@ -82,6 +88,13 @@ fun LiveArea(
         opened = true
     }
     val playback = live.playbackState()
+    // Entra nei canali recenti solo ciò che si guarda per un po', non quelli passati facendo zapping.
+    val watched by rememberUpdatedState(onWatched)
+    LaunchedEffect(channel?.id) {
+        val id = channel?.id ?: return@LaunchedEffect
+        delay(RECENT_MILLIS)
+        watched(id)
+    }
 
     Box(Modifier.fillMaxSize().background(if (fullscreen) Color.Black else Color.Transparent)) {
         if (playing != null) {
@@ -108,7 +121,14 @@ fun LiveArea(
                 categoryName = categoryName,
                 onZap = viewModel::zap,
                 onSelect = viewModel::play,
-                onExit = { viewModel.setFullscreen(false) },
+                onExit = {
+                    if (direct) {
+                        viewModel.stopPlaying()
+                        onHome()
+                    } else {
+                        viewModel.setFullscreen(false)
+                    }
+                },
                 epg = state.epg,
                 loadEpg = viewModel::loadNowNext,
                 onGuide = viewModel::openGuide,
@@ -138,6 +158,7 @@ fun LiveArea(
                 loadEpg = viewModel::loadNowNext,
                 onReload = viewModel::reload,
                 onHome = onHome,
+                actions = actions,
             )
         }
     }
@@ -214,3 +235,4 @@ internal fun LivePlayer?.streamInfo(): String {
 }
 
 private const val ZAP_SETTLE_MILLIS = 600L
+private const val RECENT_MILLIS = 10_000L

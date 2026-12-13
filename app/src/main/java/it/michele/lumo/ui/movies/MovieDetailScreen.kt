@@ -43,6 +43,10 @@ import it.michele.lumo.ui.posters.Shelf
 import it.michele.lumo.ui.posters.timecode
 import java.util.Locale
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.FlowRow
+import it.michele.lumo.data.library.Saved
+import it.michele.lumo.data.library.SavedKind
+import it.michele.lumo.ui.library.SavedActions
 
 /** Scheda del film: informazioni e Riproduci, sotto le altre versioni e i film simili. */
 @Composable
@@ -51,12 +55,16 @@ fun MovieDetailScreen(
     catalog: TitleCatalog<Movie>,
     progress: WatchProgress?,
     qualities: Map<Int, String>,
+    actions: SavedActions,
     onPlay: (fromStart: Boolean) -> Unit,
     onOpen: (Movie) -> Unit,
     onRetry: () -> Unit,
     onBack: () -> Unit,
 ) {
     val movie = detail.movie
+    val saved = Saved(SavedKind.MOVIE, movie.id)
+    val options = { other: Movie -> actions.options(Saved(SavedKind.MOVIE, other.id)) }
+    val mark = { other: Movie -> actions.mark(Saved(SavedKind.MOVIE, other.id)) }
     val info = detail.info
     val (title, titleYear) = remember(movie.name) { MovieTitles.split(movie.name) }
     val playFocus = remember { FocusRequester() }
@@ -102,12 +110,13 @@ fun MovieDetailScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Row(
+                    FlowRow(
                         Modifier.focusGroup().onFocusChanged {
                             // Tornando sui pulsanti si rivede anche il titolo.
                             if (it.hasFocus) scope.launch { scroll.animateScrollTo(0) }
                         },
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         if (progress?.resumable == true) {
                             LumoButton(
@@ -119,6 +128,8 @@ fun MovieDetailScreen(
                         } else {
                             LumoButton("Riproduci", { onPlay(true) }, Modifier.focusRequester(playFocus))
                         }
+                        LumoButton(if (actions.isFavorite(saved)) "♥ Preferito" else "♡ Preferiti", { actions.toggleFavorite(saved) })
+                        LumoButton(if (actions.inWatchlist(saved)) "✓ Da vedere" else "+ Da vedere", { actions.toggleWatchlist(saved) })
                         if (detail.error != null) {
                             LumoButton("Ricarica dettagli", {
                                 // Il pulsante sparisce: il focus passa prima a Riproduci.
@@ -145,10 +156,10 @@ fun MovieDetailScreen(
                 }
             }
             if (detail.versions.isNotEmpty()) {
-                Shelf("Altre versioni", detail.versions, returning.takeIf { inVersions }, relatedFocus, onOpen, qualityOf)
+                Shelf("Altre versioni", detail.versions, returning.takeIf { inVersions }, relatedFocus, onOpen, qualityOf, options, mark)
             }
             if (detail.similar.isNotEmpty()) {
-                Shelf("Potrebbe piacerti anche", detail.similar, returning.takeUnless { inVersions }, relatedFocus, onOpen, qualityOf)
+                Shelf("Potrebbe piacerti anche", detail.similar, returning.takeUnless { inVersions }, relatedFocus, onOpen, qualityOf, options, mark)
             }
         }
     }

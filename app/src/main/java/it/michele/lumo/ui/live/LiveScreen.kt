@@ -38,6 +38,13 @@ import it.michele.lumo.ui.components.LumoButton
 import it.michele.lumo.ui.components.TvRow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import it.michele.lumo.data.catalog.LiveCatalog
+import it.michele.lumo.data.library.Saved
+import it.michele.lumo.data.library.SavedKind
+import it.michele.lumo.data.library.SavedList
+import it.michele.lumo.ui.components.Option
+import it.michele.lumo.ui.components.OptionsMenu
+import it.michele.lumo.ui.library.SavedActions
 
 /**
  * Categorie e canali. ▶ va un passo avanti (canali, anteprima, guida) e ◀ torna indietro.
@@ -56,6 +63,7 @@ fun LiveScreen(
     loadEpg: suspend (Int) -> Unit,
     onReload: () -> Unit,
     onHome: () -> Unit,
+    actions: SavedActions,
 ) {
     val catalog = state.catalog
     if (catalog == null || catalog.isEmpty) {
@@ -78,6 +86,11 @@ fun LiveScreen(
     // Il canale scelto o di cui si è aperta la guida: è lì che torna il focus.
     LaunchedEffect(state.lastChannelId) { channelTarget = lastIndex }
     var focusedCategory by remember { mutableStateOf(categoryIndex) }
+    var menu by remember { mutableStateOf<Pair<Int, List<Option>>?>(null) }
+    // Spostamento di un preferito: il canale e l'ordine di prima, per annullare.
+    var moving by remember { mutableStateOf<Pair<Int, List<Saved>>?>(null) }
+    // OK conferma al rilascio, ma solo di una pressione cominciata qui (non di quella sul menu).
+    var confirming by remember { mutableStateOf(false) }
     val topFocus = remember { FocusRequester() }
     // Primo ◀ sulle categorie: compare l'avviso; il secondo, finché c'è, porta in cima.
     var topArmed by remember { mutableStateOf(false) }
@@ -117,10 +130,79 @@ fun LiveScreen(
 
     LaunchedEffect(Unit) {
         withFrameNanos { }
-        focusChannel()
+        // Con i Preferiti vuoti non c'è un canale su cui andare.
+        if (channels.isEmpty()) focusCategory() else focusChannel()
     }
-    LaunchedEffect(state.playing, keyPresses) {
+    val inFavorites = state.categoryId == LiveCatalog.FAVORITES_ID
+    fun openMenu(index: Int) {
+        val channel = channels.getOrNull(index) ?: return
+        val saved = Saved(SavedKind.CHANNEL, channel.id)
+        menu = index to actions.options(saved, SavedList.FAVORITES.takeIf { inFavorites }) + listOfNotNull(
+            Option("Sposta") {
+                confirming = false
+                channelTarget = index
+                moving = channel.id to actions.library.favorites
+            }.takeIf { inFavorites && channels.size > 1 },
+            Option("Guida TV") { onGuide(index) },
+        )
+    }
+    // Come nelle griglie: se il canale sta per sparire, il focus si sposta prima sul vicino.
+    fun choose(index: Int, option: Option) = scope.launch {
+        val neighbor = if (index + 1 <= channels.lastIndex) index + 1 else index - 1
+        when {
+            !option.removes -> option.action()
+            neighbor < 0 -> {
+                option.action()
+                withFrameNanos { }
+                focusCategory()
+            }
+            else -> {
+                channelTarget = neighbor
+                withFrameNanos { }
+                focusChannel().join()
+                option.action()
+                channelTarget = minOf(index, channels.size - 2)
+                focusedChannel = channelTarget
+            }
+        }
+    }
+    fun moveBy(step: Int) {
+        val id = moving?.first ?: return
+        val index = channels.indexOfFirst { it.id == id }
+        val other = channels.getOrNull(index + step) ?: return
+        // La lista resta dov'è: senza questo seguirebbe la riga spostata quando è la prima a schermo.
+        channelState.requestScrollToItem(channelState.firstVisibleItemIndex, channelState.firstVisibleItemScrollOffset)
+        actions.moveFavorite(Saved(SavedKind.CHANNEL, id), Saved(SavedKind.CHANNEL, other.id))
+    }
+    // La riga spostata si porta dietro il focus, anche quando esce dallo schermo.
+    val movingIndex = moving?.let { (id, _) -> channels.indexOfFirst { it.id == id } } ?: -1
+    LaunchedEffect(movingIndex) {
+        if (movingIndex < 0) return@LaunchedEffect
+        channelTarget = movingIndex
+        focusedChannel = movingIndex
+        withFrameNanos { }
+        val shown = channelState.layoutInfo.visibleItemsInfo
+        val first = channelState.firstVisibleItemIndex
+        // Le righe tagliate ai bordi non contano come visibili.
+        if (movingIndex <= first) {
+            channelState.scrollToItem((movingIndex - 1).coerceAtLeast(0))
+        } else if (movingIndex >= first + shown.size - 2) {
+            channelState.scrollToItem((movingIndex - shown.size + 3).coerceAtLeast(0))
+        }
+        withFrameNanos { }
+        channelFocus.requestFocus()
+    }
+    menu?.let { (index, options) ->
+        OptionsMenu(
+            channels.getOrNull(index)?.name.orEmpty(),
+            options,
+            onChoose = { choose(index, it) },
+            onClose = { menu = null },
+        )
+    }
+    LaunchedEffect(state.playing, keyPresses, moving == null) {
         val playing = state.playing ?: return@LaunchedEffect
+        if (moving != null) return@LaunchedEffect
         delay(PREVIEW_IDLE_MILLIS)
         channelTarget = playing
         withFrameNanos { }
@@ -128,7 +210,13 @@ fun LiveScreen(
     }
     // Indietro: dai canali alle categorie, dalle categorie alla Home.
     BackHandler {
+        val undo = moving
         when {
+            undo != null -> {
+                actions.restoreFavorites(undo.second)
+                moving = null
+                channelTarget = channels.indexOfFirst { it.id == undo.first }.coerceAtLeast(0)
+            }
             previewing -> onClosePreview()
             inChannels -> focusCategory()
             else -> onHome()
@@ -199,8 +287,20 @@ fun LiveScreen(
                 }
             }
         }
-        ChannelList(
+        if (channels.isEmpty()) {
+            Text(
+                if (inFavorites) {
+                    "Ancora nessun canale preferito. Tieni premuto OK su un canale per aggiungerlo."
+                } else {
+                    "Nessun canale in questa categoria."
+                },
+                modifier = Modifier.weight(1f).padding(start = 28.dp, top = 24.dp),
+            )
+        } else ChannelList(
             channels = channels,
+            favorites = state.favorites,
+            movingId = moving?.first,
+            onLongSelect = ::openMenu,
             listState = channelState,
             targetIndex = channelTarget,
             targetFocus = channelFocus,
@@ -221,6 +321,21 @@ fun LiveScreen(
                     }
                 }
                 .onPreviewKeyEvent { event ->
+                    if (moving != null) {
+                        val down = event.type == KeyEventType.KeyDown
+                        val first = down && event.nativeKeyEvent.repeatCount == 0
+                        when (event.key) {
+                            Key.DirectionUp -> if (down) moveBy(-1)
+                            Key.DirectionDown -> if (down) moveBy(1)
+                            Key.DirectionCenter, Key.Enter -> when {
+                                first -> confirming = true
+                                !down && confirming -> moving = null
+                            }
+                            Key.DirectionLeft, Key.DirectionRight, Key.Menu -> Unit
+                            else -> return@onPreviewKeyEvent false
+                        }
+                        return@onPreviewKeyEvent true
+                    }
                     if (event.type == KeyEventType.KeyDown) keyPresses++
                     val action: () -> Unit = when (event.key) {
                         Key.DirectionLeft -> ({ if (previewing) onClosePreview() else focusCategory() })

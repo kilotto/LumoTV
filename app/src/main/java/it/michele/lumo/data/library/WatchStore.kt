@@ -20,8 +20,12 @@ class WatchStore(context: Context) {
         }.toMap()
     }
 
-    fun save(account: XtreamCredentials, movieId: Int, progress: WatchProgress) {
-        preferences.edit().putString(accountPrefix(account) + movieId, progress.encode()).apply()
+    /** [progress] null = non più visto. */
+    fun save(account: XtreamCredentials, movieId: Int, progress: WatchProgress?) {
+        val key = accountPrefix(account) + movieId
+        preferences.edit().apply {
+            if (progress == null) remove(key) else putString(key, progress.encode())
+        }.apply()
     }
 }
 

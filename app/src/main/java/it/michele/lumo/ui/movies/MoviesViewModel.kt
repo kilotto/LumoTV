@@ -61,9 +61,9 @@ class MoviesViewModel(application: Application) : AndroidViewModel(application) 
     private val _state = MutableStateFlow(MoviesState())
     val state: StateFlow<MoviesState> = _state.asStateFlow()
 
-    /** Scarica il catalogo una volta per account. */
-    fun load(account: XtreamCredentials) {
-        if (account == credentials) return
+    /** Scarica il catalogo una volta per account. Restituisce lo scaricamento, per chi vuole aspettarlo. */
+    fun load(account: XtreamCredentials): Job? {
+        if (account == credentials) return job
         credentials = account
         detailJob?.cancel()
         _state.value = MoviesState(
@@ -71,6 +71,13 @@ class MoviesViewModel(application: Application) : AndroidViewModel(application) 
             progress = store.load(account),
         )
         reload()
+        return job
+    }
+
+    /** Chiude schede e player rimasti aperti da una visita precedente. */
+    fun closeAll() {
+        detailJob?.cancel()
+        _state.update { it.copy(details = emptyList(), playing = null) }
     }
 
     fun reload() {
@@ -101,7 +108,7 @@ class MoviesViewModel(application: Application) : AndroidViewModel(application) 
 
     /** Apre la scheda dalla griglia. */
     fun open(movie: Movie) {
-        _state.update { it.copy(lastMovieId = movie.id, details = listOf(MovieDetail(movie))) }
+        _state.update { it.copy(lastMovieId = movie.id, details = listOf(MovieDetail(movie)), playing = null) }
         loadDetail()
     }
 
@@ -201,6 +208,16 @@ class MoviesViewModel(application: Application) : AndroidViewModel(application) 
         val progress = WatchProgress(positionMillis.coerceAtMost(durationMillis), durationMillis)
         store.save(account, movieId, progress)
         _state.update { it.copy(progress = it.progress + (movieId to progress)) }
+    }
+
+    /** Segna a mano. "Non visto" dimentica anche il punto raggiunto. */
+    fun setWatched(movieId: Int, watched: Boolean) {
+        val account = credentials ?: return
+        val value = WatchProgress.WATCHED.takeIf { watched }
+        store.save(account, movieId, value)
+        _state.update {
+            it.copy(progress = if (value == null) it.progress - movieId else it.progress + (movieId to value))
+        }
     }
 
     private companion object {

@@ -30,7 +30,15 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
+import it.michele.lumo.data.library.SavedList
 import it.michele.lumo.data.xtream.Title
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import it.michele.lumo.ui.components.Option
+import it.michele.lumo.ui.components.OptionsMenu
+import it.michele.lumo.ui.components.onMenuKey
 
 /** Pezzi comuni alle schede di film e serie. */
 
@@ -73,7 +81,14 @@ fun <T : Title> Shelf(
     focus: FocusRequester,
     onOpen: (T) -> Unit,
     quality: (T) -> String?,
+    /** Voci del tasto Menu su una locandina. */
+    options: (T) -> List<Option>,
+    mark: (T) -> SavedList?,
 ) {
+    var menu by remember { mutableStateOf<Pair<T, List<Option>>?>(null) }
+    menu?.let { (item, shown) ->
+        OptionsMenu(item.name, shown, onChoose = { it.action() }, onClose = { menu = null })
+    }
     val index = titles.indexOfFirst { it.id == focusId }
     val state = rememberLazyListState(index.coerceAtLeast(0))
     Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -90,8 +105,10 @@ fun <T : Title> Shelf(
                         item = item,
                         progress = null,
                         quality = quality(item),
+                        mark = mark(item),
                         onClick = { onOpen(item) },
-                        modifier = if (item.id == focusId) Modifier.focusRequester(focus) else Modifier,
+                        modifier = (if (item.id == focusId) Modifier.focusRequester(focus) else Modifier)
+                            .onMenuKey { menu = item to options(item) },
                         // Più grande e staccato: la locandina a fuoco si ingrandisce verso il titolo.
                         captionStyle = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                         captionGap = 14.dp,

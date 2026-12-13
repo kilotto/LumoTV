@@ -3,6 +3,8 @@ package it.michele.lumo.ui.series
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import it.michele.lumo.data.library.WatchProgress
 import androidx.compose.runtime.key
 import it.michele.lumo.data.catalog.EpisodeTitles
 import it.michele.lumo.data.catalog.MovieTitles
@@ -14,6 +16,10 @@ import it.michele.lumo.ui.posters.BrowserTexts
 import it.michele.lumo.ui.posters.PosterBrowser
 import it.michele.lumo.ui.video.PlayingVideo
 import it.michele.lumo.ui.video.VideoPlayerScreen
+import it.michele.lumo.data.library.Saved
+import it.michele.lumo.data.library.SavedKind
+import it.michele.lumo.data.library.SavedList
+import it.michele.lumo.ui.library.SavedActions
 
 /** La sezione Serie: griglia, scheda e player. Lo scorrimento della griglia resta qui tra l'una e l'altra. */
 @Composable
@@ -21,6 +27,17 @@ fun SeriesArea(
     credentials: XtreamCredentials,
     state: SeriesState,
     viewModel: SeriesViewModel,
+    actions: SavedActions,
+    /** Aggiorna "Continua a guardare" con lo stato attuale della serie aperta. */
+    onWatched: () -> Unit,
+    /** Un episodio segnato come non visto: la serie non è più completata. */
+    onUnwatched: (seriesId: Int) -> Unit,
+    /** La serie risulta vista per intero. */
+    onCompleted: (seriesId: Int) -> Unit,
+    /** La scheda è stata aperta dalla Home: chiudendola si torna lì. */
+    fromHome: Boolean,
+    /** L'episodio è partito direttamente dalla Home: chiudendo il player si torna lì. */
+    direct: Boolean,
     onHome: () -> Unit,
 ) {
     val categories = state.catalog?.categories.orEmpty()
@@ -30,6 +47,12 @@ fun SeriesArea(
 
     val playing = state.playing
     val detail = state.details.lastOrNull()
+    // Vale anche per le serie finite prima che ci fosse l'elenco: bastano gli episodi e i punti salvati.
+    val episodes = detail?.info?.episodes.orEmpty()
+    val completed = episodes.isNotEmpty() && episodes.all { state.progress[it.id]?.finished == true }
+    LaunchedEffect(detail?.series?.id, completed) {
+        if (completed) detail?.let { onCompleted(it.series.id) }
+    }
     when {
         playing != null && detail != null -> {
             val episode = playing.episode
@@ -43,8 +66,10 @@ fun SeriesArea(
                     startMillis = playing.startMillis,
                     durationMillis = (episode.durationSeconds ?: 0) * 1000,
                 ),
-                onProgress = viewModel::saveProgress,
-                onExit = viewModel::stopPlaying,
+                onProgress = { id, position, duration ->
+                    if (viewModel.saveProgress(id, position, duration)) onWatched()
+                },
+                onExit = { if (direct) onHome() else viewModel.stopPlaying() },
                 next = state.next?.let { episodeLabel(detail.series, it) },
                 onNext = viewModel::playNext,
             )
@@ -55,22 +80,36 @@ fun SeriesArea(
                 catalog = state.catalog,
                 progress = state.progress,
                 lastEpisode = state.lastEpisodes[detail.series.id],
+                actions = actions,
                 onSeason = viewModel::selectSeason,
                 onPlay = viewModel::play,
-                onMarkWatched = viewModel::markWatched,
-                onMarkUnwatched = viewModel::markUnwatched,
+                onMarkWatched = { episode, upToHere ->
+                    viewModel.markWatched(episode, upToHere)
+                    onWatched()
+                },
+                onMarkUnwatched = {
+                    viewModel.markUnwatched(it)
+                    onUnwatched(detail.series.id)
+                    onWatched()
+                },
                 onOpen = viewModel::openRelated,
                 onRetry = viewModel::loadDetail,
-                onBack = viewModel::closeDetail,
+                onBack = { if (fromHome && state.details.size == 1) onHome() else viewModel.closeDetail() },
             )
         }
         else -> PosterBrowser(
             catalog = state.catalog,
             error = state.error,
-            texts = BrowserTexts("Carico le serie…", "Nessuna serie disponibile"),
+            texts = BrowserTexts(
+                "Carico le serie…",
+                "Nessuna serie disponibile",
+                "Ancora nessuna serie completata. Ci finisce quando ne hai visti tutti gli episodi.",
+            ),
             categoryId = state.categoryId,
             lastId = state.lastSeriesId,
-            progressOf = { null },
+            progressOf = {
+                WatchProgress.WATCHED.takeIf { _ -> Saved(SavedKind.SERIES, it.id) in actions.library.watched }
+            },
             qualityOf = { state.catalog?.quality(it) },
             categoryState = categoryState,
             gridState = gridState,
@@ -79,6 +118,10 @@ fun SeriesArea(
             onLeaveGrid = viewModel::forgetSeries,
             onReload = viewModel::reload,
             onHome = onHome,
+            favorites = actions.library.ids(SavedList.FAVORITES, SavedKind.SERIES),
+            watchlist = actions.library.ids(SavedList.WATCHLIST, SavedKind.SERIES),
+            watched = actions.library.ids(SavedList.WATCHED, SavedKind.SERIES),
+            optionsOf = { series, from -> actions.options(Saved(SavedKind.SERIES, series.id), from) },
         )
     }
 }

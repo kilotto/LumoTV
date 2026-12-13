@@ -31,7 +31,14 @@ sealed interface PlaybackState {
 }
 
 /** Programma da rivedere. [start] e [stop] in secondi Unix, [zone] è il fuso del server. */
-data class ReplayRequest(val channelId: Int, val start: Long, val stop: Long, val zone: TimeZone) {
+data class ReplayRequest(
+    val channelId: Int,
+    val start: Long,
+    val stop: Long,
+    val zone: TimeZone,
+    /** Punto da cui partire, in millisecondi dall'inizio del programma. */
+    val from: Long = 0,
+) {
     val durationMillis: Long get() = (stop - start) * 1000
 }
 
@@ -120,7 +127,9 @@ class LivePlayer(
     fun playReplay(request: ReplayRequest, settleMillis: Long = 0) {
         replay = request
         channelId = request.channelId
-        baseMillis = 0
+        // L'archivio si apre solo da minuti interi.
+        val limit = ReplaySeek.limit(request.durationMillis, System.currentTimeMillis() - request.start * 1000)
+        baseMillis = request.from.coerceIn(0, limit) / 60_000 * 60_000
         failures = 0
         _paused.value = false
         open(settleMillis)
