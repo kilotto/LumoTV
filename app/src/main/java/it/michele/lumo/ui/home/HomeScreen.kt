@@ -1,7 +1,7 @@
 package it.michele.lumo.ui.home
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Canvas
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
@@ -36,32 +36,29 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
-import androidx.tv.material3.LocalContentColor
+import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import it.michele.lumo.R
 import it.michele.lumo.data.xtream.XtreamError
+import it.michele.lumo.ui.components.LoadingCapsule
+import it.michele.lumo.ui.components.LoadingPanel
 import it.michele.lumo.ui.components.LumoButton
 import it.michele.lumo.ui.components.Option
 import it.michele.lumo.ui.components.OptionsMenu
 import kotlinx.coroutines.launch
 
-/** Sezioni dell'app. */
-enum class Section(val title: String) {
-    SEARCH("Cerca"),
+/** Sezioni dell'app, nell'ordine in cui compaiono in alto. Quelle con [icon] sono riquadri piccoli. */
+enum class Section(val title: String, @DrawableRes val icon: Int? = null) {
     LIVE("TV in diretta"),
     MOVIES("Film"),
     SERIES("Serie TV"),
-    SETTINGS("Impostazioni"),
+    SEARCH("Cerca", R.drawable.ic_search),
+    SETTINGS("Impostazioni", R.drawable.ic_settings),
 }
 
 /** Il riquadro scelto per ultimo: tornando alla Home il focus va lì. */
@@ -172,7 +169,7 @@ fun HomeScreen(
                                     spot.value = null
                                     onOpen(section)
                                 },
-                                modifier = (if (section == Section.SEARCH) Modifier.width(56.dp) else Modifier.weight(1f))
+                                modifier = (if (section.icon != null) Modifier.width(56.dp) else Modifier.weight(1f))
                                     .height(56.dp)
                                     .then(if (section == focused) Modifier.focusRequester(tileFocus) else Modifier),
                                 colors = CardDefaults.colors(
@@ -183,8 +180,8 @@ fun HomeScreen(
                                 ),
                             ) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    if (section == Section.SEARCH) {
-                                        SearchIcon(section.title)
+                                    if (section.icon != null) {
+                                        Icon(painterResource(section.icon), section.title, Modifier.size(24.dp))
                                     } else {
                                         Text(section.title, style = MaterialTheme.typography.titleMedium)
                                     }
@@ -204,8 +201,6 @@ fun HomeScreen(
                                 onRetry()
                             })
                         }
-                    } else if (loading) {
-                        Text("Carico i contenuti…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -246,24 +241,13 @@ fun HomeScreen(
                 }
             }
         }
-    }
-}
-
-/** La lente, nel colore del testo del riquadro. */
-@Composable
-private fun SearchIcon(description: String) {
-    val color = LocalContentColor.current
-    Canvas(Modifier.size(22.dp).semantics { contentDescription = description }) {
-        val radius = size.width * 0.34f
-        val center = Offset(size.width * 0.4f, size.height * 0.4f)
-        val width = 2.5.dp.toPx()
-        drawCircle(color, radius, center, style = Stroke(width))
-        drawLine(
-            color,
-            start = center + Offset(radius * 0.72f, radius * 0.72f),
-            end = Offset(size.width * 0.94f, size.height * 0.94f),
-            strokeWidth = width,
-            cap = StrokeCap.Round,
-        )
+        // In sovrimpressione, così l'arrivo dei cataloghi non sposta nulla.
+        if (loading && error == null) {
+            if (rows.isEmpty()) {
+                LoadingPanel("Carico i contenuti…", Modifier.align(Alignment.Center))
+            } else {
+                LoadingCapsule("Carico i contenuti…", Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp))
+            }
+        }
     }
 }

@@ -40,6 +40,18 @@ import it.michele.lumo.ui.series.SeriesViewModel
 import it.michele.lumo.ui.guide.GuideScreen
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import it.michele.lumo.ui.components.LoadingPanel
+import it.michele.lumo.ui.components.LumoButton
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
@@ -53,7 +65,7 @@ import it.michele.lumo.ui.AppViewModel
 import it.michele.lumo.ui.Screen
 import it.michele.lumo.ui.home.HomeScreen
 import it.michele.lumo.ui.home.Section
-import it.michele.lumo.ui.settings.AccountScreen
+import it.michele.lumo.ui.settings.SettingsScreen
 import it.michele.lumo.ui.login.LoginScreen
 import it.michele.lumo.ui.theme.LumoTheme
 
@@ -158,6 +170,14 @@ class MainActivity : ComponentActivity() {
             restoreFavorites = libraryViewModel::restoreFavorites,
         )
 
+        // Finché il catalogo della sezione scelta non c'è, si resta sulla Home con il messaggio sopra.
+        val waiting = waitingFor(section.takeIf { home.account != null }, home.credentials)
+
+        // I suggerimenti si ricalcolano fuori dalla Home, così la riga non cambia sotto il focus.
+        LaunchedEffect(section, library, waiting) {
+            if (section != null && waiting == null) moviesViewModel.refreshSuggestions(library)
+        }
+
         val opener = object : HomeOpen {
             private fun show(target: Section, playNow: Boolean) {
                 fromSearch = section == Section.SEARCH
@@ -198,22 +218,40 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // Finché l'abbonamento non è verificato si vede lo stato della connessione.
+        // All'avvio, mentre si verifica l'abbonamento: il pulsante tiene il focus se il server non risponde.
+        if (home.account == null && home.loading) {
+            val focus = remember { FocusRequester() }
+            LaunchedEffect(Unit) { focus.requestFocus() }
+            Box(Modifier.fillMaxSize()) {
+                LoadingPanel("Connessione in corso…", Modifier.align(Alignment.Center)) {
+                    LumoButton("Modifica dati", viewModel::editCredentials, Modifier.focusRequester(focus))
+                }
+            }
+            return
+        }
+
+        // Se la verifica non riesce si va all'account, con l'errore.
         if (home.account == null || section == Section.SETTINGS) {
             BackHandler(enabled = home.account != null) { goHome() }
-            AccountScreen(
+            val live by liveViewModel.state.collectAsStateWithLifecycle()
+            SettingsScreen(
                 state = home,
-                onHome = ::goHome,
                 onRefresh = viewModel::refresh,
                 onEdit = viewModel::editCredentials,
                 onLogout = {
                     goHome()
                     viewModel.logout()
                 },
+                hideSuperHigh = live.hideSuperHigh,
+                onHideSuperHigh = { hide ->
+                    liveViewModel.setHideSuperHigh(hide)
+                    moviesViewModel.applySettings()
+                    seriesViewModel.applySettings()
+                },
             )
             return
         }
-        if (section == Section.MOVIES) {
+        if (section == Section.MOVIES && waiting == null) {
             val movies by moviesViewModel.state.collectAsStateWithLifecycle()
             LaunchedEffect(home.credentials) { moviesViewModel.load(home.credentials) }
             MoviesArea(
@@ -225,7 +263,7 @@ class MainActivity : ComponentActivity() {
             )
             return
         }
-        if (section == Section.SERIES) {
+        if (section == Section.SERIES && waiting == null) {
             val series by seriesViewModel.state.collectAsStateWithLifecycle()
             LaunchedEffect(home.credentials) { seriesViewModel.load(home.credentials) }
             SeriesArea(
@@ -266,13 +304,19 @@ class MainActivity : ComponentActivity() {
             )
             return
         }
-        if (section == null) {
+        if (section == null || waiting != null) {
             val live by liveViewModel.state.collectAsStateWithLifecycle()
             val movies by moviesViewModel.state.collectAsStateWithLifecycle()
             val series by seriesViewModel.state.collectAsStateWithLifecycle()
             LoadCatalogs(home.credentials)
+            // Entrando: il catalogo dei film può essere appena arrivato. Finché la riga non c'è si può
+            // calcolare anche qui, per esempio dopo il primo preferito.
+            LaunchedEffect(movies.catalog) { moviesViewModel.refreshSuggestions(libraryViewModel.state.value) }
+            LaunchedEffect(library) { if (movies.suggested.isEmpty()) moviesViewModel.refreshSuggestions(library) }
             val now = rememberNow()
-            val rows = remember(live.catalog, movies.catalog, movies.progress, series.catalog, library, now) {
+            val rows = remember(
+                live.catalog, movies.catalog, movies.progress, movies.suggested, series.catalog, library, now,
+            ) {
                 homeRows(
                     live = live.catalog,
                     movies = movies.catalog,
@@ -281,20 +325,32 @@ class MainActivity : ComponentActivity() {
                     actions = actions,
                     open = opener,
                     remove = libraryViewModel::remove,
+                    suggested = movies.suggested,
+                    dismiss = { libraryViewModel.dismiss(Saved(SavedKind.MOVIE, it)) },
                     now = now,
                 )
             }
             val error = live.error ?: movies.error ?: series.error
-            HomeScreen(
-                rows = rows,
-                loading = live.catalog == null || movies.catalog == null || series.catalog == null,
-                error = error,
-                focused = lastSection,
-                spot = spot,
-                column = homeColumn,
-                onOpen = ::open,
-                onRetry = { scope.launch { retryCatalogs(home.credentials) } },
-            )
+            // Con il messaggio sopra, la Home sotto non risponde: vale solo Indietro.
+            Box(Modifier.fillMaxSize().onPreviewKeyEvent { waiting != null && it.key != Key.Back }) {
+                HomeScreen(
+                    rows = rows,
+                    loading = waiting == null &&
+                        (live.catalog == null || movies.catalog == null || series.catalog == null),
+                    error = error,
+                    focused = lastSection,
+                    spot = spot,
+                    column = homeColumn,
+                    onOpen = ::open,
+                    onRetry = { scope.launch { retryCatalogs(home.credentials) } },
+                )
+                if (waiting != null) {
+                    BackHandler { goHome() }
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f))) {
+                        LoadingPanel(waiting, Modifier.align(Alignment.Center))
+                    }
+                }
+            }
             return
         }
 
@@ -348,6 +404,33 @@ class MainActivity : ComponentActivity() {
                 direct = direct,
             )
         }
+    }
+
+    /**
+     * Il messaggio da mostrare finché il catalogo della sezione non è arrivato, altrimenti null.
+     * Un errore non è attesa: lo mostra la sezione.
+     */
+    @Composable
+    private fun waitingFor(section: Section?, credentials: XtreamCredentials): String? = when (section) {
+        Section.LIVE -> {
+            val state = liveViewModel.state.collectAsStateWithLifecycle()
+            LaunchedEffect(credentials) { liveViewModel.load(credentials) }
+            val waiting by remember(state) { derivedStateOf { state.value.run { catalog == null && error == null } } }
+            "Carico i canali…".takeIf { waiting }
+        }
+        Section.MOVIES -> {
+            val state = moviesViewModel.state.collectAsStateWithLifecycle()
+            LaunchedEffect(credentials) { moviesViewModel.load(credentials) }
+            val waiting by remember(state) { derivedStateOf { state.value.run { catalog == null && error == null } } }
+            "Carico i film…".takeIf { waiting }
+        }
+        Section.SERIES -> {
+            val state = seriesViewModel.state.collectAsStateWithLifecycle()
+            LaunchedEffect(credentials) { seriesViewModel.load(credentials) }
+            val waiting by remember(state) { derivedStateOf { state.value.run { catalog == null && error == null } } }
+            "Carico le serie…".takeIf { waiting }
+        }
+        else -> null
     }
 
     /** Home e Ricerca usano i tre cataloghi: uno alla volta, alcuni server non ne gradiscono due insieme. */

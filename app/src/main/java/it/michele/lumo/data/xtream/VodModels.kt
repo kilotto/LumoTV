@@ -45,6 +45,8 @@ data class MovieInfo(
     val ext: String? = null,
     val width: Int? = null,
     val height: Int? = null,
+    /** Codice YouTube del trailer, se il fornitore lo manda. */
+    val trailer: String? = null,
 )
 
 object VodParser {
@@ -52,7 +54,7 @@ object VodParser {
         val id = item.string("stream_id")?.toIntOrNull() ?: return@jsonList null
         Movie(
             id = id,
-            name = item.string("name") ?: "Film $id",
+            name = item.string("name").withoutEmptyBrackets() ?: "Film $id",
             icon = item.string("stream_icon").webAddress(),
             categoryId = item.string("category_id") ?: "0",
             rating = item.string("rating")?.toDoubleOrNull() ?: 0.0,
@@ -86,6 +88,7 @@ object VodParser {
             ext = extension(file?.string("container_extension")),
             width = video?.string("width")?.toIntOrNull(),
             height = video?.string("height")?.toIntOrNull(),
+            trailer = Trailer.youtubeId(info.string("youtube_trailer")),
         )
     }
 
@@ -110,6 +113,12 @@ object VodParser {
     /** L'estensione finisce nell'indirizzo del film: solo lettere e cifre. */
     internal fun extension(raw: String?): String? =
         raw?.lowercase()?.takeIf { it.length in 2..5 && it.all(Char::isLetterOrDigit) }
+
+    private val emptyBrackets = Regex("\\s*(\\(\\s*\\)|\\[\\s*])")
+
+    /** Alcuni nomi hanno parentesi vuote al posto dell'anno: "Titolo ()". Null se non resta nulla. */
+    internal fun String?.withoutEmptyBrackets(): String? =
+        this?.replace(emptyBrackets, "")?.trim()?.ifEmpty { null }
 
     internal fun String?.webAddress(): String? = this?.trim()?.takeIf { it.startsWith("http", ignoreCase = true) }
 }

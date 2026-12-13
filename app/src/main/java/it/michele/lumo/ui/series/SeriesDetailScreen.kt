@@ -64,6 +64,7 @@ import it.michele.lumo.ui.posters.Credit
 import it.michele.lumo.ui.posters.DetailBackdrop
 import it.michele.lumo.ui.posters.DetailPoster
 import it.michele.lumo.ui.posters.Shelf
+import it.michele.lumo.ui.posters.TrailerButton
 import it.michele.lumo.ui.posters.timecode
 import java.util.Locale
 import kotlinx.coroutines.launch
@@ -95,6 +96,10 @@ fun SeriesDetailScreen(
     val info = detail.info
     val options = { other: Series -> actions.options(Saved(SavedKind.SERIES, other.id)) }
     val mark = { other: Series -> actions.mark(Saved(SavedKind.SERIES, other.id)) }
+    // Delle altre serie si sa solo se sono completate.
+    val completed = { other: Series ->
+        WatchProgress.WATCHED.takeIf { Saved(SavedKind.SERIES, other.id) in actions.library.watched }
+    }
     val seasons = remember(info) { info?.seasons.orEmpty() }
     val season = detail.season ?: seasons.firstOrNull()
     val episodes = remember(info, season) { info?.episodes.orEmpty().filter { it.season == season } }
@@ -207,12 +212,12 @@ fun SeriesDetailScreen(
             }
             if (detail.versions.isNotEmpty()) {
                 item(key = "versions") {
-                    Shelf("Altre versioni", detail.versions, returningRelated.takeIf { inVersions }, relatedFocus, onOpen, catalog::quality, options, mark)
+                    Shelf("Altre versioni", detail.versions, returningRelated.takeIf { inVersions }, relatedFocus, onOpen, catalog::quality, options, mark, completed)
                 }
             }
             if (detail.similar.isNotEmpty()) {
                 item(key = "similar") {
-                    Shelf("Potrebbe piacerti anche", detail.similar, returningRelated.takeIf { inSimilar }, relatedFocus, onOpen, catalog::quality, options, mark)
+                    Shelf("Potrebbe piacerti anche", detail.similar, returningRelated.takeIf { inSimilar }, relatedFocus, onOpen, catalog::quality, options, mark, completed)
                 }
             }
         }
@@ -304,6 +309,7 @@ private fun Header(
                 if (resume?.kind == Resume.Kind.CONTINUE) {
                     LumoButton("Dall'inizio", { onPlay(resume.episode, true, false) })
                 }
+                info?.trailer?.let { TrailerButton(it) }
                 LumoButton(if (actions.isFavorite(saved)) "♥ Preferito" else "♡ Preferiti", { actions.toggleFavorite(saved) })
                 LumoButton(if (actions.inWatchlist(saved)) "✓ Da vedere" else "+ Da vedere", { actions.toggleWatchlist(saved) })
             }

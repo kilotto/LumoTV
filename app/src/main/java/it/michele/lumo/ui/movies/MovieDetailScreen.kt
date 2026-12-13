@@ -40,6 +40,7 @@ import it.michele.lumo.ui.posters.Credit
 import it.michele.lumo.ui.posters.DetailBackdrop
 import it.michele.lumo.ui.posters.DetailPoster
 import it.michele.lumo.ui.posters.Shelf
+import it.michele.lumo.ui.posters.TrailerButton
 import it.michele.lumo.ui.posters.timecode
 import java.util.Locale
 import kotlinx.coroutines.launch
@@ -55,6 +56,8 @@ fun MovieDetailScreen(
     catalog: TitleCatalog<Movie>,
     progress: WatchProgress?,
     qualities: Map<Int, String>,
+    /** Il punto raggiunto negli altri film delle righe in fondo. */
+    progressOf: (Movie) -> WatchProgress?,
     actions: SavedActions,
     onPlay: (fromStart: Boolean) -> Unit,
     onOpen: (Movie) -> Unit,
@@ -128,6 +131,7 @@ fun MovieDetailScreen(
                         } else {
                             LumoButton("Riproduci", { onPlay(true) }, Modifier.focusRequester(playFocus))
                         }
+                        info?.trailer?.let { TrailerButton(it) }
                         LumoButton(if (actions.isFavorite(saved)) "♥ Preferito" else "♡ Preferiti", { actions.toggleFavorite(saved) })
                         LumoButton(if (actions.inWatchlist(saved)) "✓ Da vedere" else "+ Da vedere", { actions.toggleWatchlist(saved) })
                         if (detail.error != null) {
@@ -156,10 +160,10 @@ fun MovieDetailScreen(
                 }
             }
             if (detail.versions.isNotEmpty()) {
-                Shelf("Altre versioni", detail.versions, returning.takeIf { inVersions }, relatedFocus, onOpen, qualityOf, options, mark)
+                Shelf("Altre versioni", detail.versions, returning.takeIf { inVersions }, relatedFocus, onOpen, qualityOf, options, mark, progressOf)
             }
             if (detail.similar.isNotEmpty()) {
-                Shelf("Potrebbe piacerti anche", detail.similar, returning.takeUnless { inVersions }, relatedFocus, onOpen, qualityOf, options, mark)
+                Shelf("Potrebbe piacerti anche", detail.similar, returning.takeUnless { inVersions }, relatedFocus, onOpen, qualityOf, options, mark, progressOf)
             }
         }
     }

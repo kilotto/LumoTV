@@ -65,18 +65,34 @@ Obiettivo: Live con guida TV, Film, Serie, ricerca, Preferiti, Da vedere (separa
 - `ui/components/` `TvTextField`, `LumoButton`: usare questi per avere il focus coerente
 - `data/catalog/` catalogo Live e filtro adulti
 - `player/` `LivePlayer` (diretta e Replay) e `VideoPlayer` (film ed episodi), mai insieme; `PlayerFactory` crea ExoPlayer
-- `ui/login/`, `ui/home/`, `ui/live/` (lista canali, player, Replay), `ui/guide/` (guida TV), `ui/settings/` (Account)
+- `ui/login/`, `ui/home/`, `ui/live/` (lista canali, player, Replay), `ui/guide/` (guida TV), `ui/settings/` (Impostazioni a colonne)
 - `ui/posters/` griglia con categorie, locandine e pezzi delle schede, comuni a Film e Serie; `ui/video/` player di film ed episodi
 - `ui/movies/`, `ui/series/` stato e scheda di film e serie; `data/catalog/TitleCatalog` catalogo di entrambi
 - `data/library/` punto raggiunto in film ed episodi (per account), `Resume` sceglie da dove riprendere una serie; `Library` è l'insieme di Preferiti, Da vedere, canali recenti e Continua a guardare (regole in funzioni pure)
 - `ui/library/` `LibraryViewModel` e `SavedActions` (voci dei menu); `ui/components/OptionsMenu` è il menu contestuale
 - `ui/home/HomeRows` costruisce righe e riquadri (`HomeCards`, usati anche dalla Ricerca), `HomeScreen` e `CardRow` li disegnano
 - `data/catalog/CatalogSearch` la ricerca (funzioni pure); `ui/search/` schermata, tastiera e `SearchViewModel`
-- In arrivo: `data/recommend/`
+- `data/recommend/Recommendations` i film di «Suggeriti per te» (funzioni pure)
 
 ## Tappe
 
-0 basi ✅ · 1 login ✅ · 2 Live e player ✅ (da provare con canali veri) · 3 Guida TV e Replay ✅ · 3b Rifiniture ✅ · 3c Anteprima nella lista canali ✅ · 3d Navigazione ✅ · 4 Film ✅ · 5 Serie ✅ (da provare con serie vere) · 6 Preferiti, Da vedere, Continua a guardare (Replay compresi) ✅ · 6b Nuova Home a righe (come su iPad) ✅ (6 e 6b da provare con contenuti veri) · 7 Ricerca ✅ (da provare aprendo un canale) · 7b Sottotitoli: impostazioni (dimensione, sfondo…) nelle Impostazioni, e sottotitoli online per i film che non ne hanno (SubDL e OpenSubtitles.com, chiavi inserite nelle Impostazioni, mai nel codice); cast con le foto nelle schede di film e serie, da TMDB (chiave nelle Impostazioni, senza resta il cast scritto), e scegliendo un attore i suoi titoli presenti nel catalogo · 8 Suggeriti · 8b Login con QR · 9 APK firmato · dopo: promemoria dalla guida per i programmi futuri (le notifiche sulla Fire TV potrebbero essere limitate: verificare)
+0 basi ✅ · 1 login ✅ · 2 Live e player ✅ (da provare con canali veri) · 3 Guida TV e Replay ✅ · 3b Rifiniture ✅ · 3c Anteprima nella lista canali ✅ · 3d Navigazione ✅ · 4 Film ✅ · 5 Serie ✅ (da provare con serie vere) · 6 Preferiti, Da vedere, Continua a guardare (Replay compresi) ✅ · 6b Nuova Home a righe (come su iPad) ✅ (6 e 6b da provare con contenuti veri) · 7 Ricerca ✅ (da provare aprendo un canale) · 8 Suggeriti per te ✅ · 8b Login con QR · 8c Sync tra Fire TV e Apple · 9 APK firmato · dopo: promemoria dalla guida per i programmi futuri (le notifiche sulla Fire TV potrebbero essere limitate: verificare)
+
+### 8c Sync tra Fire TV e Apple
+
+- Server dell'utente: un Cloudflare Worker con database D1, lo stesso previsto per TMDB (7c). Indirizzo in `local.properties`, mai nel codice né in git; senza indirizzo, o se il server non risponde, l'app si comporta come oggi
+- Si sincronizzano preferiti (con l'ordine dei canali), Da vedere, visti, punto raggiunto, Continua a guardare, canali recenti, «Non mi interessa» e impostazioni. Le credenziali mai
+- Codice dell'account e chiave di cifratura si ricavano sul dispositivo da server, utente e password, con la stessa regola nelle due app. Il server riceve solo il codice e un blocco cifrato. La `syncKey` dell'app Apple (senza password) non va bene per il server
+- Formato unico: ogni voce ha la data di modifica e le cancellazioni restano segnate; si unisce voce per voce sul dispositivo (come `LibrarySnapshot.merge` in `Stores.swift`). Il server rifiuta un salvataggio basato su una versione vecchia: l'app rilegge, unisce e riprova
+- I dati che un'app non usa (liste personalizzate, canali modificati, attori seguiti) vanno conservati, non cancellati
+- Si aggiorna all'apertura dell'app e dopo le modifiche, niente tempo reale. Se cambiano utente o password dall'app, i dati si spostano sul nuovo codice
+- Prima la Fire TV (salvataggio e ripristino), con il formato già quello definitivo; le modifiche all'app Apple si fanno nel suo progetto, non da qui
+
+Rimandata (non fare finché non lo chiede l'utente):
+
+- 7b Sottotitoli: impostazioni (dimensione, sfondo…) nelle Impostazioni, e sottotitoli online per i film che non ne hanno (SubDL e OpenSubtitles.com, chiavi inserite nelle Impostazioni, mai nel codice)
+
+- 7c Trailer e cast con TMDB senza chiave nell'APK: un Cloudflare Worker dell'utente tiene la chiave come segreto (`TMDB_TOKEN`), l'app gli chiede solo trailer mancanti, cast e filmografia. Indirizzo del Worker in `local.properties` (fuori da git, eccezione da confermare a «nessun server nel codice»); senza indirizzo l'app si comporta come oggi. Il Worker non registra i titoli; in Informazioni va la dicitura richiesta da TMDB. Ordine: prima il trailer, poi cast con foto e titoli dell'attore presenti nel catalogo. Il cast di 7b passa qui
 
 Prima di iniziare ogni tappa si chiede conferma all'utente.
 
@@ -96,7 +112,7 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 - Un account per dispositivo; dati inseriti con la tastiera a schermo
 - Suggeriti senza TMDB; eventuale chiave inseribile nelle impostazioni
 - Filtro contenuti per adulti attivo di default
-- L'app si apre sulla Home (lente di ricerca, TV, Film, Serie, Impostazioni). Il video non parte mai da solo: dopo il tasto Home o lo standby si torna alla lista canali
+- L'app si apre sulla Home (TV, Film, Serie, poi le icone di Ricerca e Impostazioni a destra). Il video non parte mai da solo: dopo il tasto Home o lo standby si torna alla lista canali
 - Nel player: su/giù cambiano canale, sinistra apre la lista, OK le informazioni, Indietro torna all'anteprima
 - Sulle categorie ◀ non faceva nulla: ora premuto due volte porta alla prima categoria (avviso dopo la prima)
 - Nelle barre informazioni il titolo del programma si mostra sempre per intero; codec, audio e Replay sono etichette sulla riga del canale
@@ -109,6 +125,8 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 - Sulle locandine: voto in basso a sinistra, qualità in alto a sinistra, come nella versione Apple; sotto solo il titolo
 - Nelle righe della scheda il titolo è più grande e staccato dalla copertina
 - Tornando alle categorie la griglia ricomincia dal primo elemento
+
+- Caricamenti: l'eclissi `LumoLoader` come nella versione Apple. Aprendo TV, Film o Serie prima che il catalogo ci sia si resta sulla Home con il riquadro «Carico…» sopra (vale solo Indietro, che annulla). Nella Home il riquadro è al centro finché non ci sono righe, poi diventa una capsula in basso. All'avvio «Connessione in corso…» ha lo stesso riquadro con «Modifica dati»; se la verifica non riesce si va all'account con l'errore
 
 ## Preferiti, Da vedere, Continua a guardare
 
@@ -131,9 +149,29 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 - Da Continua a guardare il video parte subito e alla chiusura si torna alla Home; anche un canale scelto in Home va a schermo intero e Indietro torna alla Home
 - Indietro dalle righe torna alle sezioni
 
+## Suggeriti per te
+
+- Riga della Home dopo «Serie aggiornate», solo film, come nella versione Apple
+- I gusti sono i 10 film preferiti più recenti: fino a 8 simili ciascuno, alternati, al massimo 20. Senza preferiti la riga non c'è
+- Mai proposti, in nessuna versione: preferiti, da vedere, visti e scartati
+- Menu: le voci dei film più «Non mi interessa» (salvato per account, non si annulla)
+- Si ricalcola fuori dalla Home o entrandoci (in Home solo se la riga è vuota); mentre è a schermo i titoli escono soltanto, così la riga non cambia sotto il focus
+
+## Altissima qualità
+
+- Impostazioni → Catalogo: nasconde canali, film e serie 4K, UHD, RAW e REMUX (dal nome o dalla categoria, anche in apice), come nella versione Apple. Di default **nascosti**, per dispositivo (`data/DeviceSettings`)
+- Spariscono da categorie, «Tutto», Ricerca, novità, Canali recenti, versioni, simili e suggeriti
+- Restano Preferiti, Da vedere, Visti e Continua a guardare
+- Un film 4K che non lo dichiara né nel nome né nella categoria resta visibile
+
+## Impostazioni
+
+- Due colonne come nella versione Apple: menu (Account, Catalogo, Informazioni) e contenuto. La voce si apre con il focus; destra o OK entra, sinistra o Indietro tornano al menu, Indietro dal menu va alla Home
+- Le impostazioni future vanno in queste voci o in una nuova voce del menu
+
 ## Ricerca
 
-- Si apre solo dalla Home (riquadro con la lente). Tastiera nell'app in ordine alfabetico, non quella Fire TV; risultati in tre righe: Canali, Film, Serie TV
+- Si apre solo dalla Home (icona con la lente, a destra). Tastiera nell'app in ordine alfabetico, non quella Fire TV; risultati in tre righe: Canali, Film, Serie TV
 - Solo i nomi (niente guida TV), da 2 lettere, senza badare ad accenti, maiuscole e punteggiatura; servono tutte le parole; prima i nomi che iniziano così. Al massimo 60 per riga
 - Film e serie: una sola versione per titolo e anno (le altre nella scheda)
 - Ciò che si apre da un risultato, chiuso, riporta alla Ricerca sullo stesso risultato; un canale va a schermo intero
@@ -141,6 +179,7 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 
 ## Film
 
+- Pulsante «Trailer» nelle schede di film e serie solo se il fornitore manda il codice YouTube (senza TMDB), anche per un'altra versione dello stesso titolo (chieste una alla volta, al massimo 6): a tutto schermo dentro Lumo (player incorporato di YouTube in una WebView): OK pausa, ◀▶ 10 secondi, Indietro torna alla scheda. L'app YouTube non va bene: con Indietro non si torna a Lumo
 - Categorie a sinistra e griglia di locandine (5 colonne), con il voto sulla locandina. Niente righe di aiuto sui tasti sopra le categorie. Tornando alle categorie la griglia ricomincia dal primo film; solo chiudendo la scheda si ritrova il film aperto. Prime categorie: «Aggiunti di recente» (300, una versione per titolo) e «Tutti i film»; ordine sempre dal più recente
 - Scheda: informazioni, Riproduci oppure Riprendi/Dall'inizio, «Altre versioni» e «Potrebbe piacerti anche» (senza TMDB, come nella versione Apple)
 - Etichetta di qualità in alto a sinistra sulle locandine: dal titolo o dalla categoria, oppure dalla risoluzione quando si legge la scheda (molti film del fornitore non la indicano). Sotto le versioni c’è solo il titolo
@@ -170,6 +209,9 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 
 ## Ancora da provare
 
+- Trailer: ricerca nelle altre versioni per le serie (per i film provata con il server finto) e messaggio di errore senza rete
+- Altissima qualità: serie, Ricerca e suggeriti sulla Fire TV (provati film, lista canali e l'interruttore)
+- Suggeriti per te: se con il catalogo vero i titoli proposti sono pertinenti (dipende dalle categorie del fornitore)
 - Ricerca: aprire un canale dai risultati e tornare indietro (anche passando da guida e Replay); errore di caricamento con «Riprova»
 - Film: salti ripetuti, scelta tra più tracce audio, schermate di errore, formati `.mkv` e `.avi`, margine dei sottotitoli
 - Con il telecomando vero (finora tasti inviati via ADB), compresi play/pausa, riavvolgi e avanti

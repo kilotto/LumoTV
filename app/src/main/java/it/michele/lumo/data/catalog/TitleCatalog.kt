@@ -6,29 +6,33 @@ import it.michele.lumo.data.xtream.Title
 /**
  * Categorie e titoli (film o serie) da mostrare. Le prime categorie sono Preferiti e Da vedere (vedi la
  * libreria), poi gli aggiunti di recente, i visti (o completate) e tutti.
+ * I titoli in altissima qualità nascosti escono da categorie, ricerca, versioni e simili, ma restano
+ * raggiungibili per numero ([title]): Preferiti e altri elenchi dell'utente si vedono sempre.
  * Costruirlo e cercare versioni e simili richiede tempo con cataloghi grandi: mai sul thread principale.
  */
 class TitleCatalog<T : Title> private constructor(
     val categories: List<Category>,
     /** Dal più recente. */
     private val all: List<T>,
+    /** Quelli da proporre. */
+    private val listed: List<T>,
 ) {
     private val byId = all.associateBy { it.id }
-    private val byCategory = all.groupBy { it.categoryId }
+    private val byCategory = listed.groupBy { it.categoryId }
     private val titles = all.associate { it.id to MovieTitles.clean(it.name) }
-    private val byTitle = all.groupBy { titles.getValue(it.id) }
+    private val byTitle = listed.groupBy { titles.getValue(it.id) }
     private val collections by lazy { all.associate { it.id to MovieTitles.collection(it.name) } }
     private val categoryNames = categories.associate { it.id to it.name }
 
     /** Una sola versione per titolo. */
-    private val recent = all.asSequence()
+    private val recent = listed.asSequence()
         .distinctBy { titles.getValue(it.id).ifEmpty { it.name } }
         .take(RECENT_LIMIT)
         .toList()
 
     fun titlesIn(categoryId: String): List<T> = when (categoryId) {
         RECENT_ID -> recent
-        ALL_ID -> all
+        ALL_ID -> listed
         else -> byCategory[categoryId].orEmpty()
     }
 
@@ -62,11 +66,11 @@ class TitleCatalog<T : Title> private constructor(
         MovieTitles.quality(movie.name) ?: MovieTitles.quality(categoryName(movie))
 
     /** Prima i seguiti e la stessa saga, poi la stessa categoria, con i voti alti davanti. */
-    fun similar(movie: T, isWatched: (Int) -> Boolean, limit: Int = 15): List<T> {
+    fun similar(movie: T, isWatched: (Int) -> Boolean, limit: Int = 15, skip: (Int) -> Boolean = { false }): List<T> {
         val excluded = versions(movie).map { it.id }.toSet() + movie.id
         val saga = MovieTitles.collection(movie.name)
-        val scored = all.mapNotNull { other ->
-            if (other.id in excluded) return@mapNotNull null
+        val scored = listed.mapNotNull { other ->
+            if (other.id in excluded || skip(other.id)) return@mapNotNull null
             var score = if (other.categoryId == movie.categoryId) 3.0 else 0.0
             if (saga.length >= 3) {
                 val key = collections.getValue(other.id)
@@ -79,7 +83,7 @@ class TitleCatalog<T : Title> private constructor(
             if (isWatched(other.id)) score -= 2.5
             other to score
         }
-        // [all] è già dal più recente: a parità di punti resta quell'ordine.
+        // [listed] è già dal più recente: a parità di punti resta quell'ordine.
         return scored.sortedByDescending { it.second }
             .asSequence()
             .map { it.first }
@@ -108,6 +112,7 @@ class TitleCatalog<T : Title> private constructor(
             allName: String,
             watchedName: String = "Visti",
             hideAdult: Boolean = true,
+            hideSuperHigh: Boolean = false,
         ): TitleCatalog<T> {
             val hidden = if (hideAdult) {
                 categories.filter { ADULT.containsMatchIn(it.name) }.map { it.id }.toSet()
@@ -119,7 +124,17 @@ class TitleCatalog<T : Title> private constructor(
                 // Lo stesso film può comparire in più categorie con lo stesso numero.
                 .distinctBy { it.id }
                 .sortedByDescending { it.added }
-            val used = visible.map { it.categoryId }.toSet()
+            val superHigh = if (hideSuperHigh) {
+                categories.filter { SuperHighQuality.matches(it.name) }.map { it.id }.toSet()
+            } else {
+                emptySet()
+            }
+            val listed = if (hideSuperHigh) {
+                visible.filter { it.categoryId !in superHigh && !SuperHighQuality.matches(it.name) }
+            } else {
+                visible
+            }
+            val used = listed.map { it.categoryId }.toSet()
             return TitleCatalog(
                 categories = listOf(
                     Category(FAVORITES_ID, "Preferiti"),
@@ -130,6 +145,7 @@ class TitleCatalog<T : Title> private constructor(
                 ) +
                     categories.filter { it.id in used },
                 all = visible,
+                listed = listed,
             )
         }
     }

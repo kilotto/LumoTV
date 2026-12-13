@@ -31,6 +31,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import it.michele.lumo.data.library.SavedList
+import it.michele.lumo.data.library.WatchProgress
 import it.michele.lumo.data.xtream.Title
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,6 +85,8 @@ fun <T : Title> Shelf(
     /** Voci del tasto Menu su una locandina. */
     options: (T) -> List<Option>,
     mark: (T) -> SavedList?,
+    /** La spunta di visto (o la barra di dove si è arrivati), come nella griglia. */
+    progress: (T) -> WatchProgress?,
 ) {
     var menu by remember { mutableStateOf<Pair<T, List<Option>>?>(null) }
     menu?.let { (item, shown) ->
@@ -103,7 +106,7 @@ fun <T : Title> Shelf(
                 Box(Modifier.width(120.dp)) {
                     PosterCard(
                         item = item,
-                        progress = null,
+                        progress = progress(item),
                         quality = quality(item),
                         mark = mark(item),
                         onClick = { onOpen(item) },

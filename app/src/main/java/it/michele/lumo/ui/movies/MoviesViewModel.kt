@@ -4,13 +4,20 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import it.michele.lumo.data.DeviceSettings
 import it.michele.lumo.data.catalog.TitleCatalog
 import it.michele.lumo.data.catalog.MovieTitles
 import it.michele.lumo.data.isOnline
+import it.michele.lumo.data.library.Library
+import it.michele.lumo.data.library.SavedKind
+import it.michele.lumo.data.library.SavedList
 import it.michele.lumo.data.library.WatchProgress
 import it.michele.lumo.data.library.WatchStore
+import it.michele.lumo.data.recommend.Recommendations
+import it.michele.lumo.data.xtream.Category
 import it.michele.lumo.data.xtream.Movie
 import it.michele.lumo.data.xtream.MovieInfo
+import it.michele.lumo.data.xtream.Trailer
 import it.michele.lumo.data.xtream.XtreamClient
 import it.michele.lumo.data.xtream.XtreamCredentials
 import it.michele.lumo.data.xtream.XtreamError
@@ -48,6 +55,8 @@ data class MoviesState(
     val progress: Map<Int, WatchProgress> = emptyMap(),
     /** Qualità vera dei film di cui si è letta la scheda, dalla risoluzione del file. */
     val qualities: Map<Int, String> = emptyMap(),
+    /** "Suggeriti per te" nella Home. */
+    val suggested: List<Int> = emptyList(),
 )
 
 class MoviesViewModel(application: Application) : AndroidViewModel(application) {
@@ -57,6 +66,12 @@ class MoviesViewModel(application: Application) : AndroidViewModel(application) 
     private var credentials: XtreamCredentials? = null
     private var job: Job? = null
     private var detailJob: Job? = null
+    private val settings = DeviceSettings(application)
+    /** Ciò che ha mandato il server: serve a rifare il catalogo quando cambia un'impostazione. */
+    private var source: Pair<List<Category>, List<Movie>>? = null
+    private var rebuildJob: Job? = null
+    private var suggestionJob: Job? = null
+    private var suggestedFrom: Triple<TitleCatalog<Movie>, List<Int>, Set<Int>>? = null
 
     private val _state = MutableStateFlow(MoviesState())
     val state: StateFlow<MoviesState> = _state.asStateFlow()
@@ -83,22 +98,57 @@ class MoviesViewModel(application: Application) : AndroidViewModel(application) 
     fun reload() {
         val account = credentials ?: return
         job?.cancel()
+        rebuildJob?.cancel()
+        source = null
         _state.update { it.copy(catalog = null, error = null, details = emptyList(), playing = null) }
         job = viewModelScope.launch {
             try {
                 if (!getApplication<Application>().isOnline()) throw XtreamError.NoNetwork
                 // Una richiesta alla volta: alcuni server non ne gradiscono due insieme.
                 val categories = client.movieCategories(account)
-                val movies = client.movies(account)
-                val catalog = withContext(Dispatchers.Default) { TitleCatalog.build(categories, movies, "Aggiunti di recente", "Tutti i film") }
-                _state.update { state ->
-                    val known = catalog.categories.any { it.id == state.categoryId }
-                    state.copy(catalog = catalog, categoryId = if (known) state.categoryId else TitleCatalog.RECENT_ID)
-                }
+                source = categories to client.movies(account)
+                buildCatalog()
             } catch (e: XtreamError) {
                 _state.update { it.copy(error = e) }
             }
         }
+    }
+
+    /** Ricalcola i suggerimenti, se catalogo o gusti sono cambiati dall'ultima volta. */
+    fun refreshSuggestions(library: Library) {
+        val catalog = _state.value.catalog ?: return
+        val finished = _state.value.progress.filterValues { it.finished }.keys
+        val from = Triple(catalog, library.ids(SavedList.FAVORITES, SavedKind.MOVIE), library.notSuggested + finished)
+        if (from == suggestedFrom) return
+        suggestedFrom = from
+        suggestionJob?.cancel()
+        suggestionJob = viewModelScope.launch {
+            val suggested = withContext(Dispatchers.Default) {
+                Recommendations.movies(catalog, from.second, from.third).map { it.id }
+            }
+            _state.update { it.copy(suggested = suggested) }
+        }
+    }
+
+    private suspend fun buildCatalog() {
+        val (categories, titles) = source ?: return
+        val hide = settings.hideSuperHigh
+        val catalog = withContext(Dispatchers.Default) {
+            TitleCatalog.build(categories, titles, "Aggiunti di recente", "Tutti i film", hideSuperHigh = hide)
+        }
+        // Impostazione cambiata nel frattempo: ci pensa la ricostruzione partita con quella nuova.
+        if (hide != settings.hideSuperHigh) return
+        _state.update { state ->
+            val known = catalog.categories.any { it.id == state.categoryId }
+            state.copy(suggested = emptyList(), catalog = catalog, categoryId = if (known) state.categoryId else TitleCatalog.RECENT_ID)
+        }
+    }
+
+    /** Dopo un cambio nelle impostazioni, senza riscaricare. */
+    fun applySettings() {
+        closeAll()
+        rebuildJob?.cancel()
+        rebuildJob = viewModelScope.launch { buildCatalog() }
     }
 
     fun selectCategory(id: String) {
@@ -152,7 +202,7 @@ class MoviesViewModel(application: Application) : AndroidViewModel(application) 
                 updateDetail(movie.id) { it.copy(info = info) }
                 learnQuality(movie.id, info)
                 related.join()
-                loadVersionQualities(account, catalog, movie.id)
+                completeFromVersions(account, catalog, movie.id, needsTrailer = info.trailer == null)
             } catch (e: XtreamError) {
                 updateDetail(movie.id) { it.copy(error = e) }
             }
@@ -160,14 +210,28 @@ class MoviesViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /**
-     * Per le versioni che non dichiarano la qualità la si legge dalla loro scheda, una alla volta.
-     * Se una non risponde resta senza etichetta.
+     * Dalle schede delle altre versioni, una alla volta: la qualità di quelle che non la dichiarano
+     * e il trailer, se manca. Se una non risponde si passa oltre.
      */
-    private suspend fun loadVersionQualities(account: XtreamCredentials, catalog: TitleCatalog<Movie>, movieId: Int) {
+    private suspend fun completeFromVersions(
+        account: XtreamCredentials,
+        catalog: TitleCatalog<Movie>,
+        movieId: Int,
+        needsTrailer: Boolean,
+    ) {
         val versions = _state.value.details.lastOrNull { it.movie.id == movieId }?.versions.orEmpty()
-        versions.filter { it.id !in _state.value.qualities && catalog.quality(it) == null }.forEach { version ->
+        var searching = needsTrailer
+        versions.forEachIndexed { index, version ->
+            val needsQuality = version.id !in _state.value.qualities && catalog.quality(version) == null
+            if (!needsQuality && !(searching && index < Trailer.MAX_VERSIONS)) return@forEachIndexed
             try {
-                learnQuality(version.id, client.movieInfo(account, version.id))
+                val info = client.movieInfo(account, version.id)
+                if (needsQuality) learnQuality(version.id, info)
+                val trailer = info.trailer
+                if (searching && trailer != null) {
+                    searching = false
+                    updateDetail(movieId) { it.copy(info = it.info?.copy(trailer = trailer)) }
+                }
             } catch (e: XtreamError) {
                 // Non è un errore da mostrare.
             }
