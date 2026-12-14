@@ -61,7 +61,7 @@ fun LumoLoader(size: Dp) {
 fun LoadingPanel(message: String, modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) {
     Column(
         modifier
-            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = OPACITY), RoundedCornerShape(18.dp))
             .padding(horizontal = 40.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -77,7 +77,7 @@ fun LoadingPanel(message: String, modifier: Modifier = Modifier, action: @Compos
 fun LoadingCapsule(message: String, modifier: Modifier = Modifier) {
     Row(
         modifier
-            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = OPACITY), RoundedCornerShape(50))
             .padding(horizontal = 18.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -87,4 +87,6 @@ fun LoadingCapsule(message: String, modifier: Modifier = Modifier) {
     }
 }
 
+/** I riquadri di caricamento lasciano intravedere ciò che c'è dietro, senza che le scritte si mescolino. */
+private const val OPACITY = 0.75f
 private const val SWING_MILLIS = 1_430

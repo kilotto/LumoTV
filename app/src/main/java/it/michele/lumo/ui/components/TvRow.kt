@@ -23,6 +23,8 @@ fun TvRow(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     onLongClick: (() -> Unit)? = null,
+    /** Il fondo della riga scelta; dentro un pannello serve più chiaro. */
+    selectedColor: Color = MaterialTheme.colorScheme.surface,
     content: @Composable RowScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -33,7 +35,7 @@ fun TvRow(
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) colors.surface else Color.Transparent,
+            containerColor = if (selected) selectedColor else Color.Transparent,
             contentColor = colors.onBackground,
             focusedContainerColor = colors.primary,
             focusedContentColor = colors.onPrimary,

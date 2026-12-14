@@ -33,6 +33,8 @@ data class HomeCard(
     val mark: SavedList? = null,
     /** L'immagine è un logo di canale. */
     val logo: Boolean = false,
+    /** Il canale, film o serie del riquadro, per chiederne guida o immagine. */
+    val source: Saved? = null,
 )
 
 /** [wide]: riquadri orizzontali, per i canali. */
@@ -61,6 +63,7 @@ class HomeCards(
         title = channel.name,
         image = channel.icon,
         logo = true,
+        source = Saved(SavedKind.CHANNEL, channel.id),
         onClick = { open.channel(channel, inFavorites) },
         options = actions.options(Saved(SavedKind.CHANNEL, channel.id), SavedList.FAVORITES.takeIf { inFavorites }),
     )
@@ -72,6 +75,7 @@ class HomeCards(
         key = "m${movie.id}",
         title = movie.name,
         image = movie.icon,
+        source = Saved(SavedKind.MOVIE, movie.id),
         rating = movie.rating,
         quality = movies?.quality(movie),
         progress = movieProgress[movie.id],
@@ -84,6 +88,7 @@ class HomeCards(
         key = "s${item.id}",
         title = item.name,
         image = item.icon,
+        source = Saved(SavedKind.SERIES, item.id),
         rating = item.rating,
         quality = series?.quality(item),
         mark = mark(Saved(SavedKind.SERIES, item.id), from),
@@ -103,7 +108,8 @@ fun homeRows(
     series: TitleCatalog<Series>?,
     actions: SavedActions,
     open: HomeOpen,
-    remove: (key: String) -> Unit,
+    /** Toglie da Continua a guardare e azzera il punto raggiunto. */
+    remove: (Continuing) -> Unit,
     /** Film di "Suggeriti per te". */
     suggested: List<Int>,
     dismiss: (movieId: Int) -> Unit,
@@ -116,7 +122,7 @@ fun homeRows(
 
     fun continueCard(entry: Continuing): HomeCard? {
         val progress = WatchProgress(entry.positionMillis, entry.durationMillis).takeIf { it.resumable }
-        val drop = Option("Togli da Continua a guardare", removes = true) { remove(entry.key) }
+        val drop = Option("Togli da Continua a guardare", removes = true) { remove(entry) }
         return when (entry) {
             is Continuing.Film -> movies?.title(entry.movieId)?.let { movie ->
                 cards.movie(movie).copy(
@@ -210,6 +216,18 @@ fun homeRows(
         HomeRow("movies-favorite", "Film preferiti", moviesIn(SavedList.FAVORITES).map { cards.movie(it, SavedList.FAVORITES) }),
         HomeRow("series-favorite", "Serie preferite", seriesIn(SavedList.FAVORITES).map { cards.series(it, SavedList.FAVORITES) }),
     ).filter { it.cards.isNotEmpty() }
+}
+
+/**
+ * L'ordine della Home: in alto «Adesso in TV», con i canali recenti seguiti dai preferiti che non ci
+ * sono già; poi Continua a guardare e il resto.
+ */
+fun scheduleRows(rows: List<HomeRow>): List<HomeRow> {
+    val channels = listOf("recent", "channels")
+    val cards = channels.flatMap { id -> rows.firstOrNull { it.id == id }?.cards.orEmpty() }.distinctBy { it.key }
+    // Un nome di riga fisso: il riquadro si ritrova anche quando nasce la prima riga dei recenti.
+    val now = HomeRow("now", "Adesso in TV", cards, wide = true).takeIf { cards.isNotEmpty() }
+    return listOfNotNull(now) + rows.filter { it.id !in channels }
 }
 
 private const val NEW_LIMIT = 20

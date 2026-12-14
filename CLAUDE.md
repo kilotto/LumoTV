@@ -50,6 +50,8 @@ Obiettivo: Live con guida TV, Film, Serie, ricerca, Preferiti, Da vedere (separa
 ## Come si lavora
 
 - Si procede a tappe; ogni tappa si prova sulla Fire TV prima della successiva.
+- Prima di cambiare la grafica si preparano dei mockup da approvare: fa risparmiare tempo e token (importante).
+- Prima di inviare tasti alla Fire TV si guarda lo schermo, anche dopo un'attesa: può essere in uso.
 - Prima di scrivere codice per una tappa, fare le domande necessarie.
 - Interfaccia e documentazione in italiano.
 - Build da terminale (non c'è un Java di sistema, si usa quello di Android Studio):
@@ -70,7 +72,7 @@ Obiettivo: Live con guida TV, Film, Serie, ricerca, Preferiti, Da vedere (separa
 - `ui/movies/`, `ui/series/` stato e scheda di film e serie; `data/catalog/TitleCatalog` catalogo di entrambi
 - `data/library/` punto raggiunto in film ed episodi (per account), `Resume` sceglie da dove riprendere una serie; `Library` è l'insieme di Preferiti, Da vedere, canali recenti e Continua a guardare (regole in funzioni pure)
 - `ui/library/` `LibraryViewModel` e `SavedActions` (voci dei menu); `ui/components/OptionsMenu` è il menu contestuale
-- `ui/home/HomeRows` costruisce righe e riquadri (`HomeCards`, usati anche dalla Ricerca), `HomeScreen` e `CardRow` li disegnano
+- `ui/home/HomeRows` costruisce righe e riquadri (`HomeCards`, usati anche dalla Ricerca); `HomeScreen` e `Schedule` li disegnano nella Home, `CardRow` nella Ricerca
 - `data/catalog/CatalogSearch` la ricerca (funzioni pure); `ui/search/` schermata, tastiera e `SearchViewModel`
 - `data/recommend/Recommendations` i film di «Suggeriti per te» (funzioni pure)
 
@@ -118,10 +120,13 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 - Nelle barre informazioni il titolo del programma si mostra sempre per intero; codec, audio e Replay sono etichette sulla riga del canale
 - Ogni riga della lista mostra «Ora: …»; la guida si chiede solo per le righe a schermo, una alla volta
 - Icona e banner sono quelli dell'app Apple, in PNG; la scritta LUMO resta solo dentro l'app (`logo_lumo.xml`)
+- Sulla Fire TV un'app installata a mano ha sempre l'icona quadrata tra due bande grigie: provati banner, `android:logo`, icona larga e sfondo che sborda, tutti ignorati. La tessera piena (come Netflix) viene dalle immagini dell'Appstore. Non riprovare dal manifest
 
 ## Interfaccia (vale anche per le Serie)
 
-- Niente righe di aiuto sui tasti sopra le liste: sono ridondanti
+- Niente righe di aiuto sui tasti, né sopra le liste né nei player: sono ridondanti
+- Colonne e righe sono **pannelli pieni**, non linee: `SidePanel` per categorie e menu, `ContentHeader` sopra griglia e canali, fasce `RowPanel` nella Ricerca (la Home è «Palinsesto»). Nei pannelli laterali la voce scelta usa `SelectedOnPanel`
+- Contrasto: sulle superfici avorio (focus) il testo è scuro. Dentro una riga a fuoco non usare colori fissi chiari (`onSurfaceVariant`, bianco semitrasparente): lasciare il colore della riga
 - Sulle locandine: voto in basso a sinistra, qualità in alto a sinistra, come nella versione Apple; sotto solo il titolo
 - Nelle righe della scheda il titolo è più grande e staccato dalla copertina
 - Tornando alle categorie la griglia ricomincia dal primo elemento
@@ -137,17 +142,29 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 - I numeri dei canali non si mostrano (il telecomando Fire TV non li digita)
 - I canali vanno solo nei Preferiti. Mettere un titolo nei Preferiti lo toglie da Da vedere; lo toglie anche finire il film o tutta la serie
 - Preferiti (e Da vedere per film e serie) sono le prime categorie di ogni sezione, anche se vuote
-- Continua a guardare: film e Replay a metà, per le serie l'episodio a metà o il prossimo. «Togli da Continua a guardare» toglie solo la voce, il punto raggiunto resta
+- Continua a guardare: film e Replay a metà, per le serie l'episodio a metà o il prossimo. «Togli da Continua a guardare» toglie la voce e azzera il punto raggiunto (i visti restano)
 - Un Replay esce dall'elenco quando finisce o quando esce dall'archivio; si riprende dal minuto
 - Un canale entra nei recenti dopo 10 secondi di visione (così lo zapping non li riempie)
 - Quando una voce di menu toglie l'elemento da sotto il focus, il focus va **prima** sul vicino
 
 ## Home
 
-- Sezioni in alto, sotto le righe: Continua a guardare, Canali recenti, Canali preferiti, Nuovi film, Serie aggiornate, Film e Serie da vedere, Film e Serie preferite. Le righe vuote non compaiono
+- Sezioni nella barra a sinistra; righe: Adesso in TV, Continua a guardare, Nuovi film, Serie aggiornate, Film e Serie da vedere, Film e Serie preferite. Le righe vuote non compaiono
 - La Home scarica i tre cataloghi, uno alla volta
 - Da Continua a guardare il video parte subito e alla chiusura si torna alla Home; anche un canale scelto in Home va a schermo intero e Indietro torna alla Home
-- Indietro dalle righe torna alle sezioni
+- Indietro dalle righe torna alla barra delle sezioni
+
+## Direzione grafica
+
+- Il 14/12/2026 provate sulla TV la Home «Eclissi» e la «Palinsesto»: scelta **Palinsesto** (bozza B); Eclissi è stata tolta, non riproporla
+- Home (`ui/home/Schedule.kt`): barra a sinistra stretta (84 dp, icone con scritta, l'ora in fondo; riquadro del focus 52 dp al centro, con 16 dp per parte: i margini devono restare uguali), «Adesso in TV» in alto (canali recenti, poi i preferiti che mancano; senza recenti solo i preferiti), loghi dei canali su riquadro **avorio** staccato dal bordo (i loghi rossi sul grigio si perdevano)
+- Entrando nella barra con ◀ (o con Indietro dalle righe) si parte sempre da TV; tornando da una sezione il focus resta sulla sezione
+- Da fare, con conferma dell'utente a ogni passo: TV in diretta, poi la guida TV a griglia orizzontale (orari in alto, linea dell'ora), poi il resto
+- Sotto Cerca, «Aggiorna» riscarica canali, film, serie e guida, uno alla volta
+- I riquadri di caricamento sono opachi al 75% (solo lo sfondo): al 25% la scritta si confondeva con le locandine
+- La guida dei riquadri si chiede appena c'è il catalogo Live, senza aspettare film e serie, e solo per quelli a schermo
+- Carattere Sora incluso nell'app (`res/font`, licenza in `assets/licenses`)
+- `focusRestorer` da solo non ritrova il riquadro lasciato nelle righe: serve il `FocusRequester`
 
 ## Suggeriti per te
 

@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Path
 import it.michele.lumo.data.library.SavedList
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -121,44 +122,7 @@ fun PosterTile(
                 } else if (image != null) {
                     AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 }
-                if (quality != null) {
-                    Text(
-                        quality,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White,
-                        modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
-                            .background(Color(0xCC08161F), RoundedCornerShape(4.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
-                }
-                if (mark != null) SavedMark(mark, Modifier.align(Alignment.TopEnd).padding(6.dp))
-                if (rating > 0) {
-                    Text(
-                        "★ " + String.format(Locale.ITALY, "%.1f", rating),
-                        style = MaterialTheme.typography.labelSmall,
-                        // Fondo scuro: la locandina sotto può essere di qualsiasi colore.
-                        color = Color.White,
-                        modifier = Modifier.align(Alignment.BottomStart)
-                            // Sopra la barra di avanzamento, se c'è.
-                            .padding(start = 6.dp, bottom = if (progress?.resumable == true) 10.dp else 6.dp)
-                            .background(Color(0xCC08161F), RoundedCornerShape(10.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
-                }
-                if (progress?.finished == true) {
-                    Text(
-                        "✓",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.onPrimary,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)
-                            .size(22.dp)
-                            .background(colors.primary, CircleShape)
-                            .wrapContentHeight(),
-                    )
-                } else if (progress?.resumable == true) {
-                    ProgressLine(progress.fraction, Modifier.align(Alignment.BottomCenter).fillMaxWidth())
-                }
+                PosterOverlays(quality, rating, mark, progress)
             }
         }
         Text(
@@ -177,6 +141,50 @@ fun PosterTile(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
+
+/** Qualità, segno, voto e avanzamento sopra l'immagine di un riquadro. */
+@Composable
+fun BoxScope.PosterOverlays(quality: String?, rating: Double, mark: SavedList?, progress: WatchProgress?) {
+    val colors = MaterialTheme.colorScheme
+    if (quality != null) {
+        Text(
+            quality,
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White,
+            modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
+                .background(Color(0xCC08161F), RoundedCornerShape(4.dp))
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+        )
+    }
+    if (mark != null) SavedMark(mark, Modifier.align(Alignment.TopEnd).padding(6.dp))
+    if (rating > 0) {
+        Text(
+            "★ " + String.format(Locale.ITALY, "%.1f", rating),
+            style = MaterialTheme.typography.labelSmall,
+            // Fondo scuro: la locandina sotto può essere di qualsiasi colore.
+            color = Color.White,
+            modifier = Modifier.align(Alignment.BottomStart)
+                // Sopra la barra di avanzamento, se c'è.
+                .padding(start = 6.dp, bottom = if (progress?.resumable == true) 10.dp else 6.dp)
+                .background(Color(0xCC08161F), RoundedCornerShape(10.dp))
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+        )
+    }
+    if (progress?.finished == true) {
+        Text(
+            "✓",
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.onPrimary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)
+                .size(22.dp)
+                .background(colors.primary, CircleShape)
+                .wrapContentHeight(),
+        )
+    } else if (progress?.resumable == true) {
+        ProgressLine(progress.fraction, Modifier.align(Alignment.BottomCenter).fillMaxWidth())
     }
 }
 

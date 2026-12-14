@@ -39,11 +39,6 @@ fun InfoPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
 }
 
 @Composable
-fun KeyHint(text: String) {
-    Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
-
-@Composable
 private fun Label(text: String) {
     Text(
         text,
@@ -129,7 +124,6 @@ fun LiveInfo(
                 }
             }
         }
-        KeyHint("▲ ▼ cambia canale  ·  ◀ lista  ·  ▶ guida TV  ·  Indietro esce")
     }
 }
 
@@ -185,6 +179,5 @@ fun PreviewInfo(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        KeyHint("OK schermo intero  ·  ▶ guida TV  ·  ◀ chiude")
     }
 }

@@ -1,5 +1,9 @@
 package it.michele.lumo.ui.live
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import it.michele.lumo.ui.theme.SelectedOnPanel
+import it.michele.lumo.ui.components.ContentHeader
+import it.michele.lumo.ui.components.SidePanel
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -223,19 +227,11 @@ fun LiveScreen(
         }
     }
 
-    Row(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 24.dp)) {
+    // L'anteprima ha misure sue, legate alla posizione del video: i pannelli sono solo nella lista.
+    val margins = if (previewing) Modifier.padding(horizontal = 40.dp, vertical = 24.dp) else Modifier
+    Row(Modifier.fillMaxSize().then(margins)) {
         if (!previewing) {
-            Column(Modifier.width(240.dp).fillMaxHeight()) {
-                Text(
-                    when {
-                        topArmed -> "Premi ancora ◀ per andare in cima"
-                        inChannels -> "▶ anteprima  ·  ☰ guida TV"
-                        else -> "◀ ◀ torna in cima alle categorie"
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (topArmed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
-                )
+            SidePanel("TV in diretta") {
                 LazyColumn(
                     state = categoryState,
                     modifier = Modifier
@@ -266,6 +262,7 @@ fun LiveScreen(
                         TvRow(
                             onClick = { focusChannel() },
                             selected = selected,
+                            selectedColor = SelectedOnPanel,
                             modifier = (if (selected) Modifier.focusRequester(categoryFocus) else Modifier)
                                 .then(if (index == 0) Modifier.focusRequester(topFocus) else Modifier)
                                 .padding(horizontal = 4.dp)
@@ -285,8 +282,29 @@ fun LiveScreen(
                         }
                     }
                 }
+                if (topArmed) {
+                    Text(
+                        "Premi ancora ◀ per andare in cima",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 12.dp, top = 8.dp),
+                    )
+                }
             }
         }
+        val column = if (previewing) {
+            Modifier.width(PreviewLayout.listWidth)
+        } else {
+            Modifier.weight(1f).padding(start = 16.dp, top = 24.dp, end = 32.dp)
+        }
+        Column(column.fillMaxHeight()) {
+            if (!previewing) {
+                ContentHeader(
+                    state.catalog.categories.firstOrNull { it.id == state.categoryId }?.name.orEmpty(),
+                    if (channels.size == 1) "1 canale" else "${channels.size} canali",
+                    Modifier.padding(horizontal = 8.dp),
+                )
+            }
         if (channels.isEmpty()) {
             Text(
                 if (inFavorites) {
@@ -294,7 +312,7 @@ fun LiveScreen(
                 } else {
                     "Nessun canale in questa categoria."
                 },
-                modifier = Modifier.weight(1f).padding(start = 28.dp, top = 24.dp),
+                modifier = Modifier.padding(start = 8.dp, top = 24.dp),
             )
         } else ChannelList(
             channels = channels,
@@ -311,8 +329,8 @@ fun LiveScreen(
             loadEpg = loadEpg,
             onFocus = { focusedChannel = it },
             modifier = Modifier
-                .then(if (previewing) Modifier.width(PreviewLayout.listWidth) else Modifier.weight(1f))
-                .padding(start = if (previewing) 0.dp else 16.dp)
+                .weight(1f)
+                .fillMaxWidth()
                 .focusGroup()
                 .onFocusChanged {
                     if (it.hasFocus) {
@@ -350,6 +368,7 @@ fun LiveScreen(
                     true
                 },
         )
+        }
         if (previewing) preview()
     }
 }

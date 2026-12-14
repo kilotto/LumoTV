@@ -101,6 +101,8 @@ fun SeriesArea(
             catalog = state.catalog,
             error = state.error,
             texts = BrowserTexts(
+                "Serie TV",
+                { "$it serie" },
                 "Carico le serie…",
                 "Nessuna serie disponibile",
                 "Ancora nessuna serie completata. Ci finisce quando ne hai visti tutti gli episodi.",

@@ -71,6 +71,8 @@ fun MoviesArea(
             catalog = state.catalog,
             error = state.error,
             texts = BrowserTexts(
+                "Film",
+                { "$it film" },
                 "Carico i film…",
                 "Nessun film disponibile",
                 "Ancora nessun film visto. Ci finisce quello che guardi fino in fondo, o che segni con ☰.",

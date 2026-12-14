@@ -1,5 +1,6 @@
 package it.michele.lumo.ui.live
 
+import it.michele.lumo.ui.theme.LogoBackdrop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -132,12 +132,25 @@ fun ChannelLogo(channel: Channel, width: Dp = 56.dp) {
     // Fondo chiaro: molti loghi sono scuri su trasparente.
     Box(
         Modifier.size(width, height)
-            .background(Color(0x33FFFFFF), RoundedCornerShape(4.dp)),
+            .background(LogoBackdrop, RoundedCornerShape(4.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(channel.name.take(1).uppercase(), style = MaterialTheme.typography.labelLarge)
+        // La lettera resta finché il logo non c'è: sotto un logo trasparente si vedrebbe.
+        var loaded by remember(channel.icon) { mutableStateOf(false) }
+        if (!loaded) {
+            Text(
+                channel.name.take(1).uppercase(),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
         if (channel.icon != null) {
-            AsyncImage(model = channel.icon, contentDescription = null, modifier = Modifier.size(width - 4.dp, height - 4.dp))
+            AsyncImage(
+                model = channel.icon,
+                contentDescription = null,
+                modifier = Modifier.size(width - 4.dp, height - 4.dp),
+                onSuccess = { loaded = true },
+            )
         }
     }
 }

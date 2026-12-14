@@ -283,10 +283,13 @@ class SeriesViewModel(application: Application) : AndroidViewModel(application) 
         record(marked, WatchProgress.WATCHED)
     }
 
-    fun markUnwatched(episode: Episode) {
+    fun markUnwatched(episode: Episode) = forget(episode.id)
+
+    /** Dimentica il punto raggiunto in un episodio. */
+    fun forget(episodeId: String) {
         val account = credentials ?: return
-        store.save(account, listOf(episode.id), null)
-        _state.update { it.copy(progress = it.progress - episode.id) }
+        store.save(account, listOf(episodeId), null)
+        _state.update { it.copy(progress = it.progress - episodeId) }
     }
 
     /** Salva il punto di uno o più episodi; l'ultimo diventa quello da cui si riparte. */

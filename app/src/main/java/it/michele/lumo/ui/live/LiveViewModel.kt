@@ -130,6 +130,12 @@ class LiveViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** La guida dei canali si richiede di nuovo. */
+    fun forgetGuide() {
+        epgFetched.clear()
+        _state.update { it.copy(epg = emptyMap()) }
+    }
+
     fun reload() {
         val account = credentials ?: return
         job?.cancel()

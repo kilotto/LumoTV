@@ -1,5 +1,7 @@
 package it.michele.lumo.ui.settings
 
+import it.michele.lumo.ui.theme.SelectedOnPanel
+import it.michele.lumo.ui.components.SidePanel
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -65,20 +67,14 @@ fun SettingsScreen(
     }
     BackHandler(enabled = verified && inContent) { menuFocus.getValue(pane).requestFocus() }
 
-    Row(
-        Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 32.dp),
-        horizontalArrangement = Arrangement.spacedBy(32.dp),
-    ) {
-        Column(Modifier.width(232.dp).focusGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                "Impostazioni",
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(start = 12.dp, bottom = 16.dp),
-            )
+    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+        SidePanel("Impostazioni") {
+            Column(Modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Pane.entries.filter { verified || it == Pane.ACCOUNT }.forEach { item ->
                 TvRow(
                     onClick = { if (hasContent) contentFocus.requestFocus() },
                     selected = item == pane,
+                    selectedColor = SelectedOnPanel,
                     modifier = Modifier
                         .focusRequester(menuFocus.getValue(item))
                         .focusProperties { right = if (item == Pane.ABOUT) FocusRequester.Cancel else contentFocus }
@@ -87,12 +83,13 @@ fun SettingsScreen(
                     Text(item.title)
                 }
             }
+            }
         }
 
         // Da qui sinistra torna sempre alla voce del menu da cui si è partiti.
         val row = Modifier.focusProperties { if (verified) left = menuFocus.getValue(pane) }
         Column(
-            Modifier.weight(1f).onFocusChanged { inContent = it.hasFocus },
+            Modifier.weight(1f).padding(top = 24.dp, end = 48.dp).onFocusChanged { inContent = it.hasFocus },
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(pane.title, style = MaterialTheme.typography.headlineLarge)
@@ -172,7 +169,8 @@ private fun About() {
     Detail("Versione", version)
     Note(
         "Lumo è un lettore: non fornisce canali, film o serie. Per la riproduzione usa AndroidX Media3 " +
-            "(Apache 2.0) e il decoder FFmpeg di Jellyfin (GPL-3.0): chi riceve l'app ha diritto al sorgente.",
+            "(Apache 2.0) e il decoder FFmpeg di Jellyfin (GPL-3.0): chi riceve l'app ha diritto al sorgente. " +
+            "Il carattere è Sora, con licenza SIL Open Font License 1.1.",
     )
 }
 
