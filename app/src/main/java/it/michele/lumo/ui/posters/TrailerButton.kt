@@ -39,12 +39,13 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.tv.material3.Text
+import it.michele.lumo.R
 import it.michele.lumo.ui.components.LumoButton
 
 @Composable
 fun TrailerButton(videoId: String) {
     var open by remember { mutableStateOf(false) }
-    LumoButton("Trailer", { open = true })
+    LumoButton("Trailer", { open = true }, icon = R.drawable.ic_movie)
     if (open) TrailerPlayer(videoId, onClose = { open = false })
 }
 

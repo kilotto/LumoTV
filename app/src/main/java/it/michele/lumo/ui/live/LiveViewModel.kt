@@ -246,6 +246,16 @@ class LiveViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * La guida aperta dalla barra della Home: sulla categoria e sul canale visti per ultimi; se la
+     * categoria è vuota (Preferiti senza canali), su tutti.
+     */
+    fun openGuideFromHome() {
+        if (_state.value.channels.isEmpty()) selectCategory(LiveCatalog.ALL_ID)
+        val state = _state.value
+        openGuide(state.channels.indexOfFirst { it.id == state.lastChannelId }.coerceAtLeast(0))
+    }
+
     private fun cachedGuide(channelId: Int, now: Long): List<Programme>? =
         guideCache[channelId]?.takeIf { now - it.first < EPG_FRESH_SECONDS }?.second
 

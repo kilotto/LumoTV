@@ -1,7 +1,14 @@
 package it.michele.lumo.ui.posters
 
 import it.michele.lumo.R
-import it.michele.lumo.ui.components.ContentHeader
+import it.michele.lumo.ui.components.ProgressLine
+import it.michele.lumo.data.catalog.MovieTitles
+import it.michele.lumo.data.xtream.Series
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import java.util.Locale
 import it.michele.lumo.ui.components.SidePanel
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusGroup
@@ -261,10 +268,14 @@ fun <T : Title> PosterBrowser(
             }
         }
         Column(Modifier.weight(1f).fillMaxHeight().padding(start = 16.dp, top = 24.dp, end = 32.dp)) {
-            ContentHeader(
-                categories.getOrNull(categoryIndex)?.name.orEmpty(),
-                texts.count(movies.size),
-                Modifier.padding(horizontal = 12.dp),
+            val shown = movies.getOrNull(target) ?: movies.firstOrNull()
+            FocusedTitle(
+                item = shown,
+                quality = shown?.let(qualityOf),
+                progress = shown?.let(progressOf),
+                category = categories.getOrNull(categoryIndex)?.name.orEmpty(),
+                count = texts.count(movies.size),
+                modifier = Modifier.padding(horizontal = 12.dp),
             )
         if (movies.isEmpty()) {
             Text(
@@ -341,6 +352,53 @@ fun <T : Title> PosterBrowser(
     }
 }
 
+/**
+ * In testa alla griglia il titolo a fuoco, per intero; a destra cosa si sta sfogliando. L'altezza è
+ * fissa, così la griglia non si muove scorrendo. La trama no: andrebbe chiesta al server a ogni passo.
+ */
+@Composable
+private fun FocusedTitle(
+    item: Title?,
+    quality: String?,
+    progress: WatchProgress?,
+    category: String,
+    count: String,
+    modifier: Modifier = Modifier,
+) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(modifier.fillMaxWidth().height(HEADER_HEIGHT), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (item != null) {
+                val (name, titleYear) = remember(item.name) { MovieTitles.split(item.name) }
+                Text(
+                    name,
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val facts = listOfNotNull(
+                    titleYear ?: (item as? Series)?.releaseDate?.let(MovieTitles::year),
+                    item.rating.takeIf { it > 0 }?.let { "★ " + String.format(Locale.ITALY, "%.1f", it) },
+                    quality,
+                )
+                Text(facts.joinToString("   ·   "), style = MaterialTheme.typography.bodyMedium, color = muted)
+                if (progress?.resumable == true) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ProgressLine(progress.fraction, Modifier.width(200.dp))
+                        val left = ((progress.durationMillis - progress.positionMillis) / 60_000).coerceAtLeast(1)
+                        Text("Restano $left min", style = MaterialTheme.typography.labelSmall, color = muted)
+                    }
+                }
+            }
+        }
+        Text("$category  ·  $count", style = MaterialTheme.typography.labelLarge, color = muted, maxLines = 1)
+    }
+}
+
+private val HEADER_HEIGHT = 90.dp
 private const val COLUMNS = 5
 private const val TOP_HINT_MILLIS = 3_000L
 
