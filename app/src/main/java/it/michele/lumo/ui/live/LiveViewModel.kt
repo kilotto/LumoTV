@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import it.michele.lumo.data.DeviceSettings
 import it.michele.lumo.data.catalog.Guide
+import it.michele.lumo.data.catalog.GuideGrid
 import it.michele.lumo.data.catalog.LiveCatalog
 import it.michele.lumo.data.isOnline
 import it.michele.lumo.data.xtream.Category
@@ -52,12 +53,25 @@ data class LiveState(
 }
 
 /** [programmes] è null mentre si carica; [focus] è l'inizio del programma scelto. */
+/**
+ * La guida a griglia: i canali sono quelli della categoria al momento dell'apertura. Il focus è la riga
+ * [row] all'ora [cursor]; [window] è l'inizio del tempo a schermo (vedi [GuideGrid]).
+ */
 data class GuideState(
-    val channel: Channel,
-    val programmes: List<Programme>? = null,
-    val error: XtreamError? = null,
-    val focus: Long? = null,
-)
+    val channels: List<Channel>,
+    val row: Int,
+    val cursor: Long,
+    val window: Long,
+    /** Le righe arrivate; quelle che mancano sono ancora da caricare. */
+    val rows: Map<Int, GuideRow> = emptyMap(),
+) {
+    val channel: Channel get() = channels[row]
+}
+
+sealed interface GuideRow {
+    data class Loaded(val programmes: List<Programme>) : GuideRow
+    data class Failed(val error: XtreamError) : GuideRow
+}
 
 /** [startMillis] è il punto da cui ripartire, dall'inizio del programma. */
 data class ReplayState(val channel: Channel, val programme: Programme, val startMillis: Long = 0)
@@ -68,7 +82,8 @@ class LiveViewModel(application: Application) : AndroidViewModel(application) {
     private val settings = DeviceSettings(application)
     private var credentials: XtreamCredentials? = null
     private var job: Job? = null
-    private var guideJob: Job? = null
+    /** Guide complete già scaricate, con l'ora: riaprendo la griglia non si richiedono. */
+    private val guideCache = mutableMapOf<Int, Pair<Long, List<Programme>>>()
     /** La guida chiede una cosa alla volta, come il catalogo. */
     private val epgLock = Mutex()
     private val epgFetched = mutableMapOf<Int, Long>()
@@ -84,7 +99,7 @@ class LiveViewModel(application: Application) : AndroidViewModel(application) {
         if (account == credentials) return job
         credentials = account
         epgFetched.clear()
-        guideJob?.cancel()
+        guideCache.clear()
         _state.value = LiveState(
             categoryId = preferences.getString(KEY_CATEGORY, null) ?: LiveCatalog.ALL_ID,
             lastChannelId = preferences.getInt(KEY_CHANNEL, -1).takeIf { it >= 0 },
@@ -133,13 +148,13 @@ class LiveViewModel(application: Application) : AndroidViewModel(application) {
     /** La guida dei canali si richiede di nuovo. */
     fun forgetGuide() {
         epgFetched.clear()
+        guideCache.clear()
         _state.update { it.copy(epg = emptyMap()) }
     }
 
     fun reload() {
         val account = credentials ?: return
         job?.cancel()
-        guideJob?.cancel()
         source = null
         _state.update { it.copy(catalog = null, error = null, playing = null, fullscreen = false, guide = null, replay = null) }
         job = viewModelScope.launch {
@@ -196,7 +211,6 @@ class LiveViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Dopo il tasto Home o lo standby si torna alla lista canali. */
     fun backToList() {
-        guideJob?.cancel()
         _state.update { it.copy(playing = null, fullscreen = false, guide = null, replay = null) }
     }
 
@@ -220,41 +234,51 @@ class LiveViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openGuide(index: Int) {
-        val channel = _state.value.channels.getOrNull(index) ?: return
-        _state.update { it.copy(guide = GuideState(channel), lastChannelId = channel.id) }
-        loadGuide()
-    }
-
-    fun loadGuide() {
-        val account = credentials ?: return
-        val channel = _state.value.guide?.channel ?: return
-        guideJob?.cancel()
-        _state.update { it.copy(guide = GuideState(channel)) }
-        guideJob = viewModelScope.launch {
-            val result = try {
-                if (!getApplication<Application>().isOnline()) throw XtreamError.NoNetwork
-                val programmes = epgLock.withLock {
-                    // Alcuni server non hanno la tabella completa: si ripiega su quella breve.
-                    val full = try {
-                        client.fullEpg(account, channel.id)
-                    } catch (e: XtreamError.InvalidResponse) {
-                        emptyList()
-                    }
-                    full.ifEmpty { client.shortEpg(account, channel.id, limit = 50) }
-                }
-                val now = System.currentTimeMillis() / 1000
-                GuideState(channel, programmes, focus = Guide.initial(programmes, now)?.start)
-            } catch (e: XtreamError) {
-                GuideState(channel, error = e)
-            }
-            _state.update { if (it.guide?.channel == channel) it.copy(guide = result) else it }
+        val channels = _state.value.channels
+        val channel = channels.getOrNull(index) ?: return
+        val now = System.currentTimeMillis() / 1000
+        val rows = channels.mapNotNull { item -> cachedGuide(item.id, now)?.let { item.id to GuideRow.Loaded(it) } }
+        _state.update {
+            it.copy(
+                guide = GuideState(channels, index, now, GuideGrid.window(now, null), rows.toMap()),
+                lastChannelId = channel.id,
+            )
         }
     }
 
-    fun focusProgramme(start: Long) = _state.update { it.copy(guide = it.guide?.copy(focus = start)) }
+    private fun cachedGuide(channelId: Int, now: Long): List<Programme>? =
+        guideCache[channelId]?.takeIf { now - it.first < EPG_FRESH_SECONDS }?.second
+
+    /** La guida di una riga a schermo. Una richiesta alla volta, come per il resto. */
+    suspend fun loadGuideRow(channelId: Int) {
+        val account = credentials ?: return
+        if (_state.value.guide?.rows?.containsKey(channelId) != false) return
+        val row = try {
+            if (!getApplication<Application>().isOnline()) throw XtreamError.NoNetwork
+            val programmes = epgLock.withLock {
+                // Alcuni server non hanno la tabella completa: si ripiega su quella breve.
+                val full = try {
+                    client.fullEpg(account, channelId)
+                } catch (e: XtreamError.InvalidResponse) {
+                    emptyList()
+                }
+                full.ifEmpty { client.shortEpg(account, channelId, limit = 50) }
+            }
+            guideCache[channelId] = System.currentTimeMillis() / 1000 to programmes
+            GuideRow.Loaded(programmes)
+        } catch (e: XtreamError) {
+            GuideRow.Failed(e)
+        }
+        _state.update { it.copy(guide = it.guide?.let { guide -> guide.copy(rows = guide.rows + (channelId to row)) }) }
+    }
+
+    fun retryGuideRow(channelId: Int) =
+        _state.update { it.copy(guide = it.guide?.let { guide -> guide.copy(rows = guide.rows - channelId) }) }
+
+    fun moveGuide(row: Int, cursor: Long, window: Long) =
+        _state.update { it.copy(guide = it.guide?.copy(row = row, cursor = cursor, window = window)) }
 
     fun closeGuide() {
-        guideJob?.cancel()
         _state.update { it.copy(guide = null) }
     }
 

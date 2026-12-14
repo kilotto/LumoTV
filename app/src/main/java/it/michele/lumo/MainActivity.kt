@@ -376,16 +376,17 @@ class MainActivity : ComponentActivity() {
                 fromSearch = false
             }
         }
-        val guide: @Composable (Boolean) -> Unit = { fromFullscreen ->
+        val guide: @Composable (Boolean) -> Unit = { hasVideo ->
             live.guide?.let {
                 GuideScreen(
                     guide = it,
-                    onFocus = liveViewModel::focusProgramme,
+                    onMove = liveViewModel::moveGuide,
+                    loadRow = liveViewModel::loadGuideRow,
                     onReplay = liveViewModel::startReplay,
                     onLive = liveViewModel::watchGuideChannel,
-                    onRetry = liveViewModel::loadGuide,
+                    onRetry = liveViewModel::retryGuideRow,
                     onClose = liveViewModel::closeGuide,
-                    fromFullscreen = fromFullscreen,
+                    hasVideo = hasVideo,
                 )
             }
         }

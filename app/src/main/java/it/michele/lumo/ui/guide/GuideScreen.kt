@@ -2,280 +2,393 @@ package it.michele.lumo.ui.guide
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import it.michele.lumo.R
 import it.michele.lumo.data.catalog.Guide
+import it.michele.lumo.data.catalog.GuideGrid
 import it.michele.lumo.data.xtream.Channel
 import it.michele.lumo.data.xtream.Programme
-import it.michele.lumo.ui.components.LumoButton
+import it.michele.lumo.ui.components.Option
+import it.michele.lumo.ui.components.OptionsMenu
 import it.michele.lumo.ui.components.ProgressLine
-import it.michele.lumo.ui.components.TvRow
 import it.michele.lumo.ui.components.clockTime
 import it.michele.lumo.ui.components.rememberNow
 import it.michele.lumo.ui.live.ChannelLogo
+import it.michele.lumo.ui.live.GuideRow
 import it.michele.lumo.ui.live.GuideState
+import it.michele.lumo.ui.theme.NowLine
+import it.michele.lumo.ui.theme.SelectedOnPanel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
+
+/** Misure della griglia che servono anche a [it.michele.lumo.ui.live.LiveArea] per il video. */
+object GuideLayout {
+    val horizontalMargin = 24.dp
+    val verticalMargin = 20.dp
+    val videoWidth = 256.dp
+    val videoHeight = 144.dp
+}
+
+private val channelColumn = 176.dp
+private val rulerHeight = 24.dp
+private val rowHeight = 48.dp
+private val rowSpacing = 4.dp
+private const val ROWS = 6
+private const val SETTLE_MILLIS = 300L
 
 /**
- * Guida di un canale, un giorno alla volta. Sinistra/destra cambiano giorno, OK guarda o rivede,
- * Indietro o Menu chiudono. Con [fromFullscreen] (guida aperta dallo schermo intero) non si cambia
- * giorno: destra chiude e sinistra non fa nulla.
+ * Guida a griglia: in alto il programma a fuoco, sotto i canali con il tempo in orizzontale. Su/giù
+ * cambiano canale, sinistra/destra programma, riavvolgi/avanti giorno, OK guarda o rivede, Indietro o
+ * Menu chiudono. Il focus è disegnato qui (riga e ora in [GuideState]): i tasti arrivano tutti alla
+ * griglia, così non si perde mentre le righe si caricano. Con [hasVideo] lo spazio in alto a destra
+ * resta al video, e non si disegna nessuno sfondo.
  */
 @Composable
 fun GuideScreen(
     guide: GuideState,
-    onFocus: (Long) -> Unit,
+    onMove: (row: Int, cursor: Long, window: Long) -> Unit,
+    loadRow: suspend (Int) -> Unit,
     onReplay: (Programme) -> Unit,
     onLive: () -> Unit,
-    onRetry: () -> Unit,
+    onRetry: (Int) -> Unit,
     onClose: () -> Unit,
-    fromFullscreen: Boolean = false,
-) {
-    val programmes = guide.programmes
-    BackHandler { onClose() }
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .onPreviewKeyEvent { event ->
-                if (event.key != Key.Menu) return@onPreviewKeyEvent false
-                if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) onClose()
-                true
-            }
-            .padding(horizontal = 40.dp, vertical = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Header(guide.channel)
-        when {
-            programmes == null && guide.error == null -> Message("Carico la guida…", null) {
-                FocusedButton("Indietro", onClose)
-            }
-            guide.error != null -> Message(guide.error.title, guide.error.hint) {
-                FocusedButton("Riprova", onRetry)
-                LumoButton("Indietro", onClose)
-            }
-            programmes.isNullOrEmpty() -> Message(
-                "Guida non disponibile",
-                "Il fornitore non manda i programmi di questo canale.",
-            ) {
-                FocusedButton("Guarda in diretta", onLive)
-                LumoButton("Indietro", onClose)
-            }
-            else -> Programmes(guide, programmes, onFocus, onReplay, onLive, onClose, fromFullscreen)
-        }
-    }
-}
-
-@Composable
-private fun Header(channel: Channel) {
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        ChannelLogo(channel)
-        Text(channel.name, style = MaterialTheme.typography.headlineSmall)
-        if (channel.hasArchive) {
-            Text(
-                if (channel.archiveDays == 1) "Replay: 1 giorno" else "Replay: ${channel.archiveDays} giorni",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun Message(title: String, hint: String?, buttons: @Composable RowScope.() -> Unit) {
-    Text(title, style = MaterialTheme.typography.titleLarge)
-    if (hint != null) Text(hint)
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), content = buttons)
-}
-
-@Composable
-private fun FocusedButton(text: String, onClick: () -> Unit) {
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(text) {
-        withFrameNanos { }
-        focus.requestFocus()
-    }
-    LumoButton(text, onClick, Modifier.focusRequester(focus))
-}
-
-@Composable
-private fun ColumnScope.Programmes(
-    guide: GuideState,
-    programmes: List<Programme>,
-    onFocus: (Long) -> Unit,
-    onReplay: (Programme) -> Unit,
-    onLive: () -> Unit,
-    onClose: () -> Unit,
-    fromFullscreen: Boolean,
+    hasVideo: Boolean,
 ) {
     val now = rememberNow()
-    val focused = programmes.firstOrNull { it.start == guide.focus } ?: Guide.initial(programmes, now) ?: return
-    val day = Guide.day(focused.start)
-    val ofDay = programmes.filter { Guide.day(it.start) == day }
-    val target = ofDay.indexOfFirst { it.start == focused.start }
-    // Programma in onda con archivio: si chiede se guardare la diretta o ricominciare.
-    var choice by remember { mutableStateOf<Programme?>(null) }
+    val channel = guide.channel
+    val row = guide.rows[channel.id]
+    val programmes = (row as? GuideRow.Loaded)?.programmes.orEmpty()
+    val focused = GuideGrid.at(programmes, guide.cursor)
+    val window = GuideGrid.window(GuideGrid.anchor(focused, guide.cursor), guide.window)
 
-    choice?.let { programme ->
-        BackHandler { choice = null }
-        Message(programme.title, "Iniziato alle ${clockTime(programme.start)}.") {
-            FocusedButton("Guarda in diretta") {
-                choice = null
-                onLive()
-            }
-            LumoButton("Dall'inizio", { onReplay(programme) })
-        }
-        return
+    var top by remember { mutableIntStateOf((guide.row - 2).coerceAtLeast(0)) }
+    top = GuideGrid.top(guide.row, top, guide.channels.size, ROWS)
+    val visible = guide.channels.drop(top).take(ROWS)
+
+    // Solo le righe a schermo, una alla volta, quando ci si ferma; quella a fuoco per prima.
+    var retries by remember { mutableIntStateOf(0) }
+    LaunchedEffect(top, guide.row, retries) {
+        delay(SETTLE_MILLIS)
+        (listOf(channel) + visible).forEach { loadRow(it.id) }
     }
 
-    DayBar(programmes, day, now, fromFullscreen)
-    val targetFocus = remember { FocusRequester() }
-    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-        key(day) {
-            val listState = rememberLazyListState((target - 3).coerceAtLeast(0))
-            LaunchedEffect(Unit) {
-                withFrameNanos { }
-                targetFocus.requestFocus()
+    // Programma in onda con archivio: si chiede se guardare la diretta o ricominciare.
+    var choice by remember { mutableStateOf<Programme?>(null) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(choice == null) {
+        if (choice == null) {
+            withFrameNanos { }
+            focus.requestFocus()
+        }
+    }
+    // OK agisce al rilascio, e solo se la pressione è cominciata qui.
+    var armed by remember { mutableStateOf(false) }
+    BackHandler { onClose() }
+    choice?.let { programme ->
+        OptionsMenu(
+            programme.title,
+            listOf(
+                Option("Guarda in diretta", action = onLive),
+                Option("Dall'inizio", action = { onReplay(programme) }),
+            ),
+            onChoose = { it.action() },
+            onClose = { choice = null },
+        )
+    }
+
+    fun move(to: Programme) {
+        val cursor = GuideGrid.cursorOn(to, now)
+        onMove(guide.row, cursor, GuideGrid.window(cursor, window))
+    }
+
+    fun select() {
+        when {
+            row is GuideRow.Failed -> {
+                onRetry(channel.id)
+                retries++
             }
-            LazyColumn(
-                state = listState,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier
-                    .weight(1.5f)
-                    .focusGroup()
-                    .onPreviewKeyEvent { event ->
-                        val step = when (event.key) {
-                            Key.DirectionLeft -> -1
-                            Key.DirectionRight -> 1
-                            else -> return@onPreviewKeyEvent false
-                        }
-                        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
-                            if (fromFullscreen) {
-                                if (step > 0) onClose()
-                            } else {
-                                Guide.moveDay(programmes, focused, step)?.let { onFocus(it.start) }
-                            }
-                        }
-                        true
-                    },
-            ) {
-                items(ofDay, key = { it.start }) { programme ->
-                    val replayable = Guide.canReplay(guide.channel, programme, now)
-                    TvRow(
-                        onClick = {
-                            when {
-                                programme.isNow(now) && replayable -> choice = programme
-                                programme.isNow(now) -> onLive()
-                                replayable -> onReplay(programme)
-                            }
-                        },
-                        selected = programme.isNow(now),
-                        modifier = (if (programme.start == focused.start) {
-                            Modifier.focusRequester(targetFocus)
-                        } else {
-                            Modifier
-                        }).onFocusChanged { if (it.isFocused) onFocus(programme.start) },
-                    ) {
-                        Text(clockTime(programme.start), modifier = Modifier.widthIn(min = 48.dp))
-                        Text(
-                            programme.title,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        val mark = when {
-                            programme.isNow(now) -> "IN ONDA"
-                            replayable -> "▶ Replay"
-                            else -> null
-                        }
-                        if (mark != null) Text(mark, style = MaterialTheme.typography.labelSmall)
+            row == null -> Unit
+            focused == null -> onLive()
+            focused.isNow(now) && Guide.canReplay(channel, focused, now) -> choice = focused
+            focused.isNow(now) -> onLive()
+            Guide.canReplay(channel, focused, now) -> onReplay(focused)
+        }
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .focusRequester(focus)
+            .onPreviewKeyEvent { event ->
+                val down = event.type == KeyEventType.KeyDown
+                val first = down && event.nativeKeyEvent.repeatCount == 0
+                when (event.key) {
+                    Key.DirectionUp -> if (down && guide.row > 0) onMove(guide.row - 1, guide.cursor, window)
+                    Key.DirectionDown -> if (down && guide.row < guide.channels.lastIndex) {
+                        onMove(guide.row + 1, guide.cursor, window)
                     }
+                    Key.DirectionLeft, Key.DirectionRight -> if (down && focused != null) {
+                        val step = if (event.key == Key.DirectionLeft) -1 else 1
+                        GuideGrid.step(programmes, focused, step)?.let(::move)
+                    }
+                    Key.MediaRewind, Key.MediaFastForward -> if (first && programmes.isNotEmpty()) {
+                        val step = if (event.key == Key.MediaRewind) -1 else 1
+                        val cursor = GuideGrid.jumpDay(programmes, guide.cursor, step)
+                        onMove(guide.row, cursor, GuideGrid.window(cursor, null))
+                    }
+                    Key.DirectionCenter, Key.Enter -> when {
+                        first -> armed = true
+                        !down && armed -> {
+                            armed = false
+                            select()
+                        }
+                    }
+                    Key.Menu -> if (first) onClose()
+                    else -> return@onPreviewKeyEvent false
                 }
+                true
+            }
+            .focusable()
+            .padding(horizontal = GuideLayout.horizontalMargin, vertical = GuideLayout.verticalMargin),
+    ) {
+        Details(
+            channel, row, focused, now,
+            Modifier
+                .fillMaxWidth()
+                .height(GuideLayout.videoHeight)
+                .padding(end = if (hasVideo) GuideLayout.videoWidth + 24.dp else 0.dp),
+        )
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().fillMaxHeight().padding(top = GuideLayout.videoHeight + 12.dp),
+        ) {
+            val timeWidth = maxWidth - channelColumn
+            fun x(time: Long): Dp = timeWidth * ((time - window).toFloat() / GuideGrid.SPAN)
+
+            Ruler(window, now, ::x)
+            visible.forEachIndexed { index, item ->
+                val y = rulerHeight + (rowHeight + rowSpacing) * index
+                GridRow(
+                    channel = item,
+                    row = guide.rows[item.id],
+                    focused = if (item.id == channel.id) focused else null,
+                    current = item.id == channel.id,
+                    window = window,
+                    now = now,
+                    timeWidth = timeWidth,
+                    modifier = Modifier.offset(y = y).fillMaxWidth().height(rowHeight),
+                )
+            }
+            if (now in window until window + GuideGrid.SPAN) {
+                Box(
+                    Modifier
+                        .offset(x = channelColumn + x(now), y = rulerHeight - 4.dp)
+                        .width(2.dp)
+                        .height((rowHeight + rowSpacing) * visible.size + 4.dp)
+                        .background(NowLine),
+                )
             }
         }
-        Details(focused, guide.channel, now, Modifier.weight(1f))
     }
 }
 
-/** I giorni della guida come schede: quello mostrato è pieno, con le frecce se ce ne sono altri. */
+/** Il giorno a sinistra e le mezz'ore sopra la griglia. */
 @Composable
-private fun DayBar(programmes: List<Programme>, day: Long, now: Long, fromFullscreen: Boolean) {
-    val days = Guide.days(programmes)
-    val index = days.indexOf(day)
-    // Cinque schede al massimo, con il giorno mostrato il più possibile al centro.
-    val first = (index - 2).coerceAtMost(days.size - 5).coerceAtLeast(0)
-    val colors = MaterialTheme.colorScheme
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (!fromFullscreen) Arrow("◀", index > 0)
-        days.drop(first).take(5).forEach { shown ->
-            val selected = shown == day
-            // Dallo schermo intero non si cambia giorno: si vede solo quello mostrato.
-            if (fromFullscreen && !selected) return@forEach
-            Text(
-                dayTitle(shown, now),
-                style = if (selected) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge,
-                color = if (selected) colors.onPrimary else colors.onSurface,
-                maxLines = 1,
-                modifier = Modifier
-                    .background(if (selected) colors.primary else colors.surface, RoundedCornerShape(20.dp))
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
+private fun Ruler(window: Long, now: Long, x: (Long) -> Dp) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Text(dayTitle(Guide.day(window + GuideGrid.HALF_HOUR), now), style = MaterialTheme.typography.labelMedium, color = muted)
+    var time = window
+    while (time < window + GuideGrid.SPAN) {
+        Text(
+            clockTime(time),
+            style = MaterialTheme.typography.labelMedium,
+            color = muted,
+            modifier = Modifier.offset(x = channelColumn + x(time) + 4.dp),
+        )
+        time += GuideGrid.HALF_HOUR
+    }
+}
+
+@Composable
+private fun GridRow(
+    channel: Channel,
+    row: GuideRow?,
+    focused: Programme?,
+    current: Boolean,
+    window: Long,
+    now: Long,
+    timeWidth: Dp,
+    modifier: Modifier,
+) {
+    val end = window + GuideGrid.SPAN
+    val shown = GuideGrid.cells((row as? GuideRow.Loaded)?.programmes.orEmpty())
+        .filter { (programme, stop) -> stop > window && programme.start < end }
+    Box(modifier) {
+        Row(
+            Modifier.width(channelColumn).fillMaxHeight().padding(end = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ChannelLogo(channel, width = 44.dp)
+            Text(channel.name, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        fun x(time: Long): Dp = timeWidth * ((time - window).toFloat() / GuideGrid.SPAN)
+        shown.forEach { (programme, stop) ->
+            val left = x(programme.start.coerceAtLeast(window))
+            val width = x(stop.coerceAtMost(end)) - left - 4.dp
+            if (width > 0.dp) {
+                Cell(
+                    programme.title,
+                    focused = programme == focused,
+                    past = programme.stop <= now,
+                    replay = programme.stop <= now && Guide.canReplay(channel, programme, now),
+                    modifier = Modifier.offset(x = channelColumn + left).size(width, rowHeight),
+                )
+            }
+        }
+        // Senza programmi a quest'ora la riga ha comunque una casella, per vedere dov'è il focus.
+        val placeholder = when {
+            row == null -> "Carico…"
+            row is GuideRow.Failed -> "Guida non arrivata"
+            shown.isEmpty() -> "Guida non disponibile"
+            else -> null
+        }
+        if (placeholder != null) {
+            Cell(
+                placeholder,
+                focused = current,
+                past = false,
+                replay = false,
+                modifier = Modifier.offset(x = channelColumn).size(timeWidth - 4.dp, rowHeight),
             )
         }
-        if (!fromFullscreen) Arrow("▶", index < days.lastIndex)
+    }
+}
+
+@Composable
+private fun Cell(title: String, focused: Boolean, past: Boolean, replay: Boolean, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(8.dp)
+    Row(
+        modifier
+            .background(if (focused) SelectedOnPanel else colors.surface, shape)
+            .then(if (focused) Modifier.border(3.dp, colors.primary, shape) else Modifier)
+            // Ciò che è passato si vede più tenue.
+            .alpha(if (past && !focused) 0.55f else 1f)
+            .padding(horizontal = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (replay) Icon(painterResource(R.drawable.ic_replay), null, Modifier.size(12.dp), tint = colors.onSurface)
         Text(
-            if (fromFullscreen) "▶ torna al video" else "◀ ▶ cambia giorno",
-            style = MaterialTheme.typography.labelMedium,
-            color = colors.onSurfaceVariant,
-            modifier = Modifier.padding(start = 8.dp),
+            title,
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
 @Composable
-private fun Arrow(symbol: String, active: Boolean) {
-    Text(
-        symbol,
-        style = MaterialTheme.typography.titleMedium,
-        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-    )
+private fun Details(channel: Channel, row: GuideRow?, programme: Programme?, now: Long, modifier: Modifier) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val minutesLeft = programme?.takeIf { it.isNow(now) }?.let { "restano ${(it.stop - now + 59) / 60} min" }
+        Text(
+            listOfNotNull(
+                channel.name,
+                programme?.let { "${clockTime(it.start)} – ${clockTime(it.stop)}" },
+                minutesLeft,
+            ).joinToString("  ·  "),
+            style = MaterialTheme.typography.labelLarge,
+            color = muted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            when {
+                programme != null -> programme.title
+                row is GuideRow.Failed -> row.error.title
+                row == null -> "Carico la guida…"
+                else -> "Guida non disponibile"
+            },
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (programme != null && programme.isNow(now)) {
+            ProgressLine((now - programme.start).toFloat() / programme.durationSeconds.coerceAtLeast(1), Modifier.width(220.dp))
+        }
+        // La descrizione prende lo spazio che resta.
+        Text(
+            when {
+                programme != null -> programme.description
+                row is GuideRow.Failed -> row.error.hint
+                row != null -> "Il fornitore non manda i programmi di questo canale."
+                else -> ""
+            },
+            style = MaterialTheme.typography.bodySmall,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        val replayable = programme != null && Guide.canReplay(channel, programme, now)
+        Text(
+            when {
+                row is GuideRow.Failed -> "OK: riprova"
+                row == null -> ""
+                programme == null -> "OK: guarda in diretta"
+                programme.isNow(now) && replayable -> "OK: diretta o dall'inizio"
+                programme.isNow(now) -> "OK: guarda in diretta"
+                replayable -> "OK: rivedi"
+                programme.start > now -> "Non ancora in onda"
+                else -> "Non disponibile in Replay"
+            },
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
 }
 
 private fun dayTitle(day: Long, now: Long): String {
@@ -287,34 +400,5 @@ private fun dayTitle(day: Long, now: Long): String {
         Guide.day(today + 129_600) -> "Domani"
         else -> SimpleDateFormat("EEE d MMM", Locale.ITALY).format(Date(day * 1000))
             .replaceFirstChar { it.uppercase() }
-    }
-}
-
-@Composable
-private fun Details(programme: Programme, channel: Channel, now: Long, modifier: Modifier) {
-    Column(modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(programme.title, style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        Text("${clockTime(programme.start)} – ${clockTime(programme.stop)}", style = MaterialTheme.typography.labelLarge)
-        if (programme.isNow(now)) {
-            ProgressLine((now - programme.start).toFloat() / programme.durationSeconds, Modifier.width(220.dp))
-        }
-        val replayable = Guide.canReplay(channel, programme, now)
-        Text(
-            when {
-                programme.isNow(now) && replayable -> "OK: diretta o dall'inizio"
-                programme.isNow(now) -> "OK: guarda in diretta"
-                replayable -> "OK: rivedi"
-                programme.start > now -> "Non ancora in onda"
-                else -> "Non disponibile in Replay"
-            },
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Text(
-            programme.description,
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 10,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }

@@ -4,7 +4,6 @@ import it.michele.lumo.data.xtream.Channel
 import it.michele.lumo.data.xtream.Programme
 import java.util.Calendar
 import java.util.TimeZone
-import kotlin.math.abs
 
 /** Regole della guida TV, senza dipendenze da Android. */
 object Guide {
@@ -29,26 +28,6 @@ object Guide {
         calendar.set(Calendar.SECOND, 0)
         calendar.set(Calendar.MILLISECOND, 0)
         return calendar.timeInMillis / 1000
-    }
-
-    fun days(programmes: List<Programme>, zone: TimeZone = TimeZone.getDefault()): List<Long> =
-        programmes.map { day(it.start, zone) }.distinct()
-
-    /**
-     * Passando al giorno prima (-1) o dopo (+1) si resta circa alla stessa ora.
-     * null se in quella direzione non c'è altro.
-     */
-    fun moveDay(
-        programmes: List<Programme>,
-        from: Programme,
-        step: Int,
-        zone: TimeZone = TimeZone.getDefault(),
-    ): Programme? {
-        val days = days(programmes, zone)
-        val current = day(from.start, zone)
-        val target = days.getOrNull(days.indexOf(current) + step) ?: return null
-        val wanted = target + (from.start - current)
-        return programmes.filter { day(it.start, zone) == target }.minByOrNull { abs(it.start - wanted) }
     }
 
     private const val DAY = 86_400L
