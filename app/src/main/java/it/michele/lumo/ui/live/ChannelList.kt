@@ -1,6 +1,17 @@
 package it.michele.lumo.ui.live
 
-import it.michele.lumo.ui.theme.LogoBackdrop
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Surface
+import it.michele.lumo.ui.components.ProgressLine
+import it.michele.lumo.ui.theme.Ivory
+import it.michele.lumo.ui.theme.Night
+import it.michele.lumo.ui.theme.SelectedOnPanel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,7 +45,6 @@ import coil3.compose.AsyncImage
 import it.michele.lumo.data.catalog.Guide
 import it.michele.lumo.data.xtream.Channel
 import it.michele.lumo.data.xtream.Programme
-import it.michele.lumo.ui.components.TvRow
 import it.michele.lumo.ui.components.clockTime
 import it.michele.lumo.ui.components.rememberNow
 import kotlinx.coroutines.delay
@@ -42,7 +52,7 @@ import kotlinx.coroutines.flow.collectLatest
 
 /**
  * Elenco dei canali con il logo. [targetIndex] è la riga a cui va [targetFocus].
- * Sotto ogni canale compare il programma in onda; per quello a fuoco anche il successivo.
+ * Di ogni canale si vede il programma in onda; per quello a fuoco anche il successivo.
  */
 @Composable
 fun ChannelList(
@@ -61,6 +71,8 @@ fun ChannelList(
     onLongSelect: ((Int) -> Unit)? = null,
     /** Canale che si sta spostando con su e giù. */
     movingId: Int? = null,
+    /** Lista a tutta larghezza, con il programma successivo in una colonna. */
+    wide: Boolean = false,
 ) {
     var focusedId by remember { mutableStateOf<Int?>(null) }
     val now = rememberNow()
@@ -79,13 +91,21 @@ fun ChannelList(
         state = listState,
         modifier = modifier,
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         itemsIndexed(channels, key = { _, it -> it.id }) { index, channel ->
-            TvRow(
+            ChannelRow(
+                channel = channel,
+                programmes = epg[channel.id],
+                now = now,
+                focused = channel.id == focusedId,
+                selected = channel.id == selectedId,
+                wide = wide,
+                moving = channel.id == movingId,
+                favorite = channel.id in favorites,
+                replay = showReplayMark && channel.hasArchive,
                 onClick = { onSelect(index) },
                 onLongClick = onLongSelect?.let { { it(index) } },
-                selected = channel.id == selectedId,
                 modifier = (if (index == targetIndex) Modifier.focusRequester(targetFocus) else Modifier)
                     .onFocusChanged {
                         if (it.isFocused) {
@@ -93,35 +113,106 @@ fun ChannelList(
                             onFocus(index)
                         }
                     },
-            ) {
-                ChannelLogo(channel)
-                // Altezza fissa: la guida che arriva non deve spostare le righe.
-                Column(Modifier.weight(1f).height(40.dp), verticalArrangement = Arrangement.Center) {
-                    Text(channel.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val line = nowNextLine(epg[channel.id], now, withNext = channel.id == focusedId)
-                    if (line != null) {
-                        Text(
-                            line,
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                if (channel.id == movingId) Text("▲▼  OK conferma", style = MaterialTheme.typography.labelMedium)
-                if (channel.id in favorites) Text("♥", style = MaterialTheme.typography.labelSmall)
-                if (showReplayMark && channel.hasArchive) Text("Replay", style = MaterialTheme.typography.labelSmall)
-            }
+            )
         }
     }
 }
 
-private fun nowNextLine(programmes: List<Programme>?, now: Long, withNext: Boolean): String? {
-    if (programmes == null) return null
-    return listOfNotNull(
-        Guide.now(programmes, now)?.let { "Ora: ${it.title}" },
-        Guide.next(programmes, now)?.takeIf { withNext }?.let { "${clockTime(it.start)} ${it.title}" },
-    ).joinToString("  ·  ").ifEmpty { null }
+/**
+ * Riquadro di un canale: in primo piano il programma in onda, sotto canale, orario e avanzamento.
+ * Con il focus ha il bordo avorio, come nella Home. [wide] aggiunge a destra il programma successivo.
+ */
+@Composable
+private fun ChannelRow(
+    channel: Channel,
+    programmes: List<Programme>?,
+    now: Long,
+    focused: Boolean,
+    selected: Boolean,
+    wide: Boolean,
+    moving: Boolean,
+    favorite: Boolean,
+    replay: Boolean,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
+    modifier: Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(10.dp)
+    val container = if (selected) SelectedOnPanel else colors.surface
+    val current = programmes?.let { Guide.now(it, now) }
+    val next = programmes?.let { Guide.next(it, now) }?.takeIf { focused }
+    Surface(
+        onClick = onClick,
+        onLongClick = onLongClick,
+        // Altezza fissa: la guida che arriva non deve spostare le righe.
+        modifier = modifier.fillMaxWidth().height(68.dp),
+        shape = ClickableSurfaceDefaults.shape(shape),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
+        border = ClickableSurfaceDefaults.border(
+            focusedBorder = Border(BorderStroke(3.dp, colors.primary), shape = shape),
+        ),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = container,
+            contentColor = colors.onSurface,
+            focusedContainerColor = container,
+            focusedContentColor = colors.onSurface,
+        ),
+    ) {
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ChannelLogo(channel, width = if (wide) 76.dp else 64.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    current?.title ?: channel.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (current != null) {
+                    // Nella lista stretta non c'è la colonna di destra: il successivo sta qui.
+                    val after = next?.takeIf { !wide }?.let { "Dopo ${clockTime(it.start)} ${it.title}" }
+                    Text(
+                        "${channel.name}  ·  " + (after ?: "${clockTime(current.start)} – ${clockTime(current.stop)}"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    ProgressLine(
+                        (now - current.start).toFloat() / current.durationSeconds.coerceAtLeast(1),
+                        Modifier.fillMaxWidth().padding(top = 2.dp),
+                    )
+                }
+            }
+            if (moving) Text("▲▼  OK conferma", style = MaterialTheme.typography.labelMedium)
+            // Nella lista larga il cuore sta accanto a «Replay», se lì non c'è il programma successivo.
+            if (favorite && (!wide || next != null)) Text("♥", style = MaterialTheme.typography.labelSmall)
+            if (wide) {
+                Column(Modifier.width(150.dp), horizontalAlignment = Alignment.End) {
+                    if (next != null) {
+                        Text(
+                            "Dopo ${clockTime(next.start)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onSurfaceVariant,
+                        )
+                        Text(next.title, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    } else {
+                        Text(
+                            listOfNotNull("♥".takeIf { favorite }, "Replay".takeIf { replay }).joinToString("   "),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onSurfaceVariant,
+                        )
+                    }
+                }
+            } else if (replay) {
+                Text("Replay", style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
 }
 
 private const val EPG_SETTLE_MILLIS = 400L
@@ -132,7 +223,7 @@ fun ChannelLogo(channel: Channel, width: Dp = 56.dp) {
     // Fondo chiaro: molti loghi sono scuri su trasparente.
     Box(
         Modifier.size(width, height)
-            .background(LogoBackdrop, RoundedCornerShape(4.dp)),
+            .background(Ivory, RoundedCornerShape(6.dp)),
         contentAlignment = Alignment.Center,
     ) {
         // La lettera resta finché il logo non c'è: sotto un logo trasparente si vedrebbe.
@@ -141,7 +232,7 @@ fun ChannelLogo(channel: Channel, width: Dp = 56.dp) {
             Text(
                 channel.name.take(1).uppercase(),
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = Night,
             )
         }
         if (channel.icon != null) {

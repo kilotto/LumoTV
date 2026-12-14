@@ -159,7 +159,8 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 - Il 14/12/2026 provate sulla TV la Home «Eclissi» e la «Palinsesto»: scelta **Palinsesto** (bozza B); Eclissi è stata tolta, non riproporla
 - Home (`ui/home/Schedule.kt`): barra a sinistra stretta (84 dp, icone con scritta, l'ora in fondo; riquadro del focus 52 dp al centro, con 16 dp per parte: i margini devono restare uguali), «Adesso in TV» in alto (canali recenti, poi i preferiti che mancano; senza recenti solo i preferiti), loghi dei canali su riquadro **avorio** staccato dal bordo (i loghi rossi sul grigio si perdevano)
 - Entrando nella barra con ◀ (o con Indietro dalle righe) si parte sempre da TV; tornando da una sezione il focus resta sulla sezione
-- Da fare, con conferma dell'utente a ogni passo: TV in diretta, poi la guida TV a griglia orizzontale (orari in alto, linea dell'ora), poi il resto
+- TV in diretta (`ui/live/`, bozza A «righe»): categorie (senza la barra delle sezioni: provata e tolta, resta il doppio ◀; non riproporla), canali a riquadri con il programma in primo piano, canale e orario sotto, barra di avanzamento; focus con bordo avorio. In anteprima le categorie spariscono. Colonna categorie compatta (scelta A): titolo piccolo, righe da 40 dp su una riga sola, numero di canali, cuore e griglia su Preferiti e Tutti, linea dopo «Tutti i canali»; per ora solo nella TV (Film, Serie e Impostazioni da decidere) Loghi su avorio ovunque (anche guida e player)
+- Da fare, con conferma dell'utente a ogni passo: la guida TV a griglia orizzontale (orari in alto, linea dell'ora), poi il resto
 - Sotto Cerca, «Aggiorna» riscarica canali, film, serie e guida, uno alla volta
 - I riquadri di caricamento sono opachi al 75% (solo lo sfondo): al 25% la scritta si confondeva con le locandine
 - La guida dei riquadri si chiede appena c'è il catalogo Live, senza aspettare film e serie, e solo per quelli a schermo
@@ -226,6 +227,7 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 
 ## Ancora da provare
 
+- TV in diretta nuova: anteprima con il logo accanto al titolo, lista canali dentro il player, guida e player con i loghi su avorio
 - Trailer: ricerca nelle altre versioni per le serie (per i film provata con il server finto) e messaggio di errore senza rete
 - Altissima qualità: serie, Ricerca e suggeriti sulla Fire TV (provati film, lista canali e l'interruttore)
 - Suggeriti per te: se con il catalogo vero i titoli proposti sono pertinenti (dipende dalle categorie del fornitore)

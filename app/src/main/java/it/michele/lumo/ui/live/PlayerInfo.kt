@@ -140,23 +140,28 @@ fun PreviewInfo(
     val current = programmes?.let { Guide.now(it, now) }
     val next = programmes?.let { Guide.next(it, now) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                channel.name,
-                style = MaterialTheme.typography.labelLarge,
-                color = muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            if (channel.hasArchive) Label("Replay")
-            // Qui lo spazio è poco: il dettaglio dell'audio si vede a schermo intero.
-            streamInfo.split("·").firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.let { Label(it) }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            ChannelLogo(channel, width = 72.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        channel.name,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (channel.hasArchive) Label("Replay")
+                    // Qui lo spazio è poco: il dettaglio dell'audio si vede a schermo intero.
+                    streamInfo.split("·").firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.let { Label(it) }
+                }
+                Text(
+                    current?.title ?: if (programmes == null) channel.name else "Guida non disponibile",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            }
         }
-        Text(
-            current?.title ?: if (programmes == null) channel.name else "Guida non disponibile",
-            style = MaterialTheme.typography.titleLarge,
-        )
         if (current != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${clockTime(current.start)}–${clockTime(current.stop)}", style = MaterialTheme.typography.labelLarge)
