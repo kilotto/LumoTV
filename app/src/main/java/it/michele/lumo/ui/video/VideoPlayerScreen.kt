@@ -59,7 +59,6 @@ import it.michele.lumo.ui.components.LumoButton
 import it.michele.lumo.ui.components.ProgressLine
 import it.michele.lumo.ui.components.TvRow
 import it.michele.lumo.ui.live.InfoPanel
-import it.michele.lumo.ui.live.KeyHint
 import it.michele.lumo.ui.posters.timecode
 import kotlinx.coroutines.delay
 
@@ -294,7 +293,6 @@ fun VideoPlayerScreen(
                     else -> ""
                 }
                 Text(status + timecode(shown) + if (duration > 0) " / ${timecode(duration)}" else "")
-                KeyHint("OK pausa  ·  ◀ ▶ 10 secondi  ·  ⏪ ⏩ 1 minuto  ·  ☰ audio e sottotitoli  ·  Indietro esce")
             }
         }
         if (panelOpen) {

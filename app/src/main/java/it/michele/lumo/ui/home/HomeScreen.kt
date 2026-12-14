@@ -1,9 +1,7 @@
 package it.michele.lumo.ui.home
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.activity.compose.BackHandler
-import androidx.annotation.DrawableRes
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,14 +9,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -31,19 +26,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import it.michele.lumo.ui.components.rememberNow
+import it.michele.lumo.ui.components.clockTime
+import it.michele.lumo.data.xtream.Programme
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
-import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import it.michele.lumo.R
 import it.michele.lumo.data.xtream.XtreamError
 import it.michele.lumo.ui.components.LoadingCapsule
 import it.michele.lumo.ui.components.LoadingPanel
@@ -52,25 +45,26 @@ import it.michele.lumo.ui.components.Option
 import it.michele.lumo.ui.components.OptionsMenu
 import kotlinx.coroutines.launch
 
-/** Sezioni dell'app, nell'ordine in cui compaiono in alto. Quelle con [icon] sono riquadri piccoli. */
-enum class Section(val title: String, @DrawableRes val icon: Int? = null) {
+/** Sezioni dell'app, nell'ordine in cui compaiono nella barra a sinistra. */
+enum class Section(val title: String) {
     LIVE("TV in diretta"),
     MOVIES("Film"),
     SERIES("Serie TV"),
-    SEARCH("Cerca", R.drawable.ic_search),
-    SETTINGS("Impostazioni", R.drawable.ic_settings),
+    SEARCH("Cerca"),
+    SETTINGS("Impostazioni"),
 }
 
 /** Il riquadro scelto per ultimo: tornando alla Home il focus va lì. */
 data class HomeSpot(val row: String, val key: String)
 
 /**
- * Le sezioni in alto e sotto le righe (vedi [homeRows]). Indietro dalle righe torna alle sezioni.
+ * Barra delle sezioni a sinistra e righe a fianco (vedi [homeRows] e [scheduleRows]). Indietro dalle
+ * righe torna alla barra.
  * [column] resta a chi chiama, per ritrovare la Home dov'era.
  */
 @Composable
 fun HomeScreen(
-    rows: List<HomeRow>,
+    allRows: List<HomeRow>,
     loading: Boolean,
     error: XtreamError?,
     focused: Section,
@@ -78,10 +72,16 @@ fun HomeScreen(
     column: LazyListState,
     onOpen: (Section) -> Unit,
     onRetry: () -> Unit,
+    /** Riscarica canali, film e serie. */
+    onRefresh: () -> Unit,
+    epg: Map<Int, List<Programme>>,
+    loadEpg: suspend (Int) -> Unit,
 ) {
+    val rows = remember(allRows) { scheduleRows(allRows) }
     // Le azioni arrivano dopo un'attesa: serve l'elenco di quel momento.
     val current by rememberUpdatedState(rows)
     val tileFocus = remember { FocusRequester() }
+    val tvFocus = remember { FocusRequester() }
     val cardFocus = remember { FocusRequester() }
     val rowStates = remember { mutableMapOf<String, LazyListState>() }
     val start = remember { spot.value }
@@ -91,10 +91,11 @@ fun HomeScreen(
     var settled by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
+    val now = rememberNow()
     fun focusTiles() = scope.launch {
         column.scrollToItem(0)
         withFrameNanos { }
-        tileFocus.requestFocus()
+        tvFocus.requestFocus()
     }
 
     /** false se il riquadro non c'è più. */
@@ -147,63 +148,41 @@ fun HomeScreen(
     Box(Modifier.fillMaxSize()) {
         // Riceve il focus finché quello giusto non è pronto a mostrarlo.
         Box(Modifier.size(1.dp).focusProperties { canFocus = !settled }.focusable())
-        LazyColumn(state = column, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 24.dp)) {
-            item(key = "sections") {
-                Column(
-                    Modifier.padding(horizontal = 48.dp).onFocusChanged { if (it.hasFocus) inRows = false },
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Row(
-                        Modifier.focusGroup(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+        val onSection: (Section) -> Unit = { section ->
+            spot.value = null
+            onOpen(section)
+        }
+        val side = 24.dp
+        Row(Modifier.fillMaxSize()) {
+            SectionRail(
+                focused, clockTime(now), tileFocus, tvFocus, onSection,
+                onRefresh = {
+                    // Mentre si sta già caricando non si ricomincia.
+                    if (!loading) onRefresh()
+                },
+                Modifier.onFocusChanged { if (it.hasFocus) inRows = false },
+            )
+            LazyColumn(state = column, modifier = Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(vertical = 24.dp)) {
+                item(key = "top") {
+                    Column(
+                        Modifier.padding(horizontal = side).onFocusChanged { if (it.hasFocus) inRows = false },
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Image(
-                            painterResource(R.drawable.logo_lumo),
-                            contentDescription = "Lumo",
-                            modifier = Modifier.width(120.dp).clip(RoundedCornerShape(8.dp)),
-                        )
-                        Section.entries.forEach { section ->
-                            Card(
-                                onClick = {
-                                    spot.value = null
-                                    onOpen(section)
-                                },
-                                modifier = (if (section.icon != null) Modifier.width(56.dp) else Modifier.weight(1f))
-                                    .height(56.dp)
-                                    .then(if (section == focused) Modifier.focusRequester(tileFocus) else Modifier),
-                                colors = CardDefaults.colors(
-                                    containerColor = MaterialTheme.colorScheme.surface,
-                                    contentColor = MaterialTheme.colorScheme.onSurface,
-                                    focusedContainerColor = MaterialTheme.colorScheme.primary,
-                                    focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-                                ),
+                        if (error != null) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    if (section.icon != null) {
-                                        Icon(painterResource(section.icon), section.title, Modifier.size(24.dp))
-                                    } else {
-                                        Text(section.title, style = MaterialTheme.typography.titleMedium)
-                                    }
-                                }
+                                Text("${error.title}. ${error.hint}", Modifier.weight(1f))
+                                LumoButton("Riprova", {
+                                    // Il pulsante sparisce: il focus passa prima alla barra.
+                                    tvFocus.requestFocus()
+                                    onRetry()
+                                })
                             }
                         }
                     }
-                    if (error != null) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text("${error.title}. ${error.hint}", Modifier.weight(1f))
-                            LumoButton("Riprova", {
-                                // Il pulsante sparisce: il focus passa prima alle sezioni.
-                                tileFocus.requestFocus()
-                                onRetry()
-                            })
-                        }
-                    }
                 }
-            }
             items(rows, key = { it.id }) { row ->
                 val state = rowStates.getOrPut(row.id) {
                     val first = start?.takeIf { it.row == row.id }
@@ -211,35 +190,44 @@ fun HomeScreen(
                     LazyListState(first.coerceAtLeast(0))
                 }
                 Column(
-                    Modifier.padding(top = 20.dp).onFocusChanged { if (it.hasFocus) inRows = true },
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    Modifier.padding(top = 12.dp).onFocusChanged { if (it.hasFocus) inRows = true },
                 ) {
+                    val active = inRows && spot.value?.row == row.id
                     Text(
                         row.title,
                         style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(horizontal = 48.dp),
+                        color = if (active) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = side),
                     )
-                    CardRow(
-                        row = row,
-                        state = state,
-                        onClick = { card ->
-                            spot.value = HomeSpot(row.id, card.key)
-                            card.onClick()
-                        },
-                        onMenu = { card -> menu = HomeSpot(row.id, card.key) to card },
-                        cardModifier = { _, card ->
-                            val place = HomeSpot(row.id, card.key)
-                            (if (place == target) Modifier.focusRequester(cardFocus) else Modifier)
-                                .onFocusChanged {
-                                    if (it.isFocused) {
-                                        target = place
-                                        spot.value = place
-                                    }
+                    val choose: (HomeCard) -> Unit = { card ->
+                        spot.value = HomeSpot(row.id, card.key)
+                        card.onClick()
+                    }
+                    val openMenu: (HomeCard) -> Unit = { card -> menu = HomeSpot(row.id, card.key) to card }
+                    val cardModifier: (HomeCard) -> Modifier = { card ->
+                        val place = HomeSpot(row.id, card.key)
+                        (if (place == target) Modifier.focusRequester(cardFocus) else Modifier)
+                            .onFocusChanged {
+                                if (it.isFocused) {
+                                    target = place
+                                    spot.value = place
                                 }
-                        },
-                    )
+                            }
+                    }
+                    when {
+                        // La guida si chiede subito, senza aspettare i cataloghi di film e serie.
+                        row.wide -> NowRow(row, state, now, epg, loadEpg, choose, openMenu, cardModifier)
+                        row.id == "continue" -> ResumeRow(row, state, choose, openMenu, cardModifier)
+                        else -> CardRow(
+                            row, state, choose, openMenu,
+                            cardModifier = { _, card -> cardModifier(card) },
+                            horizontalPadding = side,
+                            posterWidth = 112.dp,
+                        )
+                    }
                 }
             }
+        }
         }
         // In sovrimpressione, così l'arrivo dei cataloghi non sposta nulla.
         if (loading && error == null) {

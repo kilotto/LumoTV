@@ -1,5 +1,6 @@
 package it.michele.lumo.ui.search
 
+import it.michele.lumo.ui.theme.RowPanel
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -116,7 +117,8 @@ fun SearchScreen(
         Box(Modifier.size(1.dp).focusProperties { canFocus = !settled }.focusable())
         Row(Modifier.fillMaxSize()) {
             Column(
-                Modifier.padding(start = 40.dp, top = 24.dp, bottom = 24.dp, end = 20.dp)
+                Modifier.fillMaxHeight().background(RowPanel)
+                    .padding(start = 32.dp, top = 24.dp, bottom = 24.dp, end = 20.dp)
                     .onFocusChanged { if (it.hasFocus) inResults = false },
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -180,16 +182,21 @@ fun SearchScreen(
                                 ?.let { wanted -> row.cards.indexOfFirst { it.key == wanted.key } } ?: 0
                             LazyListState(first.coerceAtLeast(0))
                         }
-                        Column(Modifier.padding(bottom = 12.dp)) {
+                        Column(
+                            Modifier.padding(start = 12.dp, end = 16.dp, bottom = 12.dp)
+                                .fillMaxWidth()
+                                .background(RowPanel, RoundedCornerShape(12.dp))
+                                .padding(top = 12.dp, bottom = 4.dp),
+                        ) {
                             Text(
                                 row.title,
                                 style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.padding(horizontal = 20.dp),
+                                modifier = Modifier.padding(horizontal = 16.dp),
                             )
                             CardRow(
                                 row = row,
                                 state = state,
-                                horizontalPadding = 20.dp,
+                                horizontalPadding = 16.dp,
                                 posterWidth = 104.dp,
                                 onClick = { card ->
                                     spot.value = HomeSpot(row.id, card.key)

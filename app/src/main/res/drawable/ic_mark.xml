@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Il solo simbolo di Lumo, senza fondo: sta sopra la luce colorata della Home. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="88"
+    android:viewportHeight="88">
+    <group android:translateX="-14" android:translateY="-46">
+        <path android:fillColor="#F2E6D0" android:pathData="M34.29,78.38A26.4,26.4 0 1,1 69.62,113.71A25.2,25.2 0 0,0 34.29,78.38z" />
+        <path android:pathData="M17.2,63.6V49.2H31.6" android:strokeColor="#F2E6D0" android:strokeWidth="4.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M17.2,116.4V130.8H31.6" android:strokeColor="#F2E6D0" android:strokeWidth="4.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M98.8,63.6V49.2H84.4" android:strokeColor="#F2E6D0" android:strokeWidth="4.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M98.8,116.4V130.8H84.4" android:strokeColor="#F2E6D0" android:strokeWidth="4.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import it.michele.lumo.data.library.Continuing
 import it.michele.lumo.data.library.Resume
 import it.michele.lumo.data.library.Saved
 import it.michele.lumo.data.library.SavedKind
@@ -324,7 +325,15 @@ class MainActivity : ComponentActivity() {
                     series = series.catalog,
                     actions = actions,
                     open = opener,
-                    remove = libraryViewModel::remove,
+                    remove = { entry ->
+                        libraryViewModel.remove(entry.key)
+                        // Si riparte da zero: via anche il punto. Il Replay lo tiene nella voce stessa.
+                        when (entry) {
+                            is Continuing.Film -> moviesViewModel.setWatched(entry.movieId, false)
+                            is Continuing.Show -> seriesViewModel.forget(entry.episodeId)
+                            is Continuing.Replay -> Unit
+                        }
+                    },
                     suggested = movies.suggested,
                     dismiss = { libraryViewModel.dismiss(Saved(SavedKind.MOVIE, it)) },
                     now = now,
@@ -334,7 +343,7 @@ class MainActivity : ComponentActivity() {
             // Con il messaggio sopra, la Home sotto non risponde: vale solo Indietro.
             Box(Modifier.fillMaxSize().onPreviewKeyEvent { waiting != null && it.key != Key.Back }) {
                 HomeScreen(
-                    rows = rows,
+                    allRows = rows,
                     loading = waiting == null &&
                         (live.catalog == null || movies.catalog == null || series.catalog == null),
                     error = error,
@@ -343,6 +352,9 @@ class MainActivity : ComponentActivity() {
                     column = homeColumn,
                     onOpen = ::open,
                     onRetry = { scope.launch { retryCatalogs(home.credentials) } },
+                    onRefresh = { scope.launch { refreshCatalogs(home.credentials) } },
+                    epg = live.epg,
+                    loadEpg = liveViewModel::loadNowNext,
                 )
                 if (waiting != null) {
                     BackHandler { goHome() }
@@ -454,6 +466,16 @@ class MainActivity : ComponentActivity() {
             moviesViewModel.load(credentials)?.join()
         }
         if (seriesViewModel.state.value.error != null) seriesViewModel.reload()
+    }
+
+    /** Riscarica tutto, un catalogo alla volta, con la guida dei canali. */
+    private suspend fun refreshCatalogs(credentials: XtreamCredentials) {
+        liveViewModel.forgetGuide()
+        liveViewModel.reload()
+        liveViewModel.load(credentials)?.join()
+        moviesViewModel.reload()
+        moviesViewModel.load(credentials)?.join()
+        seriesViewModel.reload()
     }
 
     /** "Continua a guardare" segue ciò che la scheda della serie proporrebbe adesso. */

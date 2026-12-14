@@ -230,7 +230,6 @@ fun ReplayScreen(
                         Text("$status${duration(shown)} / ${duration(request.durationMillis)}")
                     }
                 }
-                KeyHint("OK pausa  ·  ◀ ▶ salta di 1 minuto  ·  Indietro torna alla guida")
             }
         }
     }

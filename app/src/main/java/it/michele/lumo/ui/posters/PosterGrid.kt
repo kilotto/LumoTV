@@ -1,5 +1,8 @@
 package it.michele.lumo.ui.posters
 
+import it.michele.lumo.ui.theme.SelectedOnPanel
+import it.michele.lumo.ui.components.ContentHeader
+import it.michele.lumo.ui.components.SidePanel
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -167,9 +170,8 @@ fun <T : Title> PosterBrowser(
     // Indietro: dalle locandine alle categorie, dalle categorie alla Home.
     BackHandler { if (inGrid) focusCategory() else onHome() }
 
-    Row(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 24.dp)) {
-        // Il margine in alto allinea le categorie alle locandine.
-        Column(Modifier.width(240.dp).fillMaxHeight().padding(top = 8.dp)) {
+    Row(Modifier.fillMaxSize()) {
+        SidePanel(texts.section) {
             LazyColumn(
                 state = categoryState,
                 modifier = Modifier
@@ -207,6 +209,7 @@ fun <T : Title> PosterBrowser(
                     TvRow(
                         onClick = { focusGrid() },
                         selected = selected,
+                        selectedColor = SelectedOnPanel,
                         modifier = (if (selected) Modifier.focusRequester(categoryFocus) else Modifier)
                             .then(if (index == 0) Modifier.focusRequester(topFocus) else Modifier)
                             .padding(horizontal = 4.dp)
@@ -242,6 +245,12 @@ fun <T : Title> PosterBrowser(
                 )
             }
         }
+        Column(Modifier.weight(1f).fillMaxHeight().padding(start = 16.dp, top = 24.dp, end = 32.dp)) {
+            ContentHeader(
+                categories.getOrNull(categoryIndex)?.name.orEmpty(),
+                texts.count(movies.size),
+                Modifier.padding(horizontal = 12.dp),
+            )
         if (movies.isEmpty()) {
             Text(
                 when (saved) {
@@ -250,14 +259,13 @@ fun <T : Title> PosterBrowser(
                     SavedList.WATCHED -> texts.nothingWatched
                     null -> texts.empty
                 },
-                modifier = Modifier.weight(1f).padding(start = 28.dp, top = 24.dp),
+                modifier = Modifier.padding(start = 12.dp, top = 24.dp),
             )
         } else LazyVerticalGrid(
             columns = GridCells.Fixed(COLUMNS),
             state = gridState,
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 16.dp)
                 .focusGroup()
                 .onFocusChanged {
                     if (it.hasFocus) {
@@ -314,6 +322,7 @@ fun <T : Title> PosterBrowser(
                 )
             }
         }
+        }
     }
 }
 
@@ -321,7 +330,14 @@ private const val COLUMNS = 5
 private const val TOP_HINT_MILLIS = 3_000L
 
 /** Le frasi che cambiano tra Film e Serie. */
-data class BrowserTexts(val loading: String, val empty: String, val nothingWatched: String)
+data class BrowserTexts(
+    /** Titolo del pannello delle categorie. */
+    val section: String,
+    val count: (Int) -> String,
+    val loading: String,
+    val empty: String,
+    val nothingWatched: String,
+)
 
 @Composable
 private fun BrowserMessage(
