@@ -22,18 +22,21 @@ import androidx.tv.material3.Text
  * interno usano [it.michele.lumo.ui.theme.SelectedOnPanel], perché il colore solito si confonde.
  */
 @Composable
-fun SidePanel(title: String, modifier: Modifier = Modifier, width: Dp = 272.dp, content: @Composable ColumnScope.() -> Unit) {
+fun SidePanel(title: String, modifier: Modifier = Modifier, width: Dp = 272.dp, compact: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier
             .width(width)
             .fillMaxHeight()
             .background(MaterialTheme.colorScheme.surface)
-            .padding(start = 32.dp, end = 12.dp, top = 24.dp, bottom = 20.dp),
+            // Compatto: le voci arrivano più vicine al bordo, con lo stesso margine della barra della Home.
+            .padding(start = if (compact) 12.dp else 32.dp, end = if (compact) 8.dp else 12.dp, top = 24.dp, bottom = 20.dp),
     ) {
+        // Compatto: il titolo è solo un'etichetta, così ci stanno più voci.
         Text(
             title,
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(start = 16.dp, bottom = 16.dp),
+            style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleLarge,
+            color = if (compact) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(start = 16.dp, bottom = if (compact) 8.dp else 16.dp),
         )
         content()
     }

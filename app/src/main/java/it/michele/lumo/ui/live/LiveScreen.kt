@@ -2,6 +2,15 @@ package it.michele.lumo.ui.live
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import it.michele.lumo.ui.theme.SelectedOnPanel
+import it.michele.lumo.ui.theme.ProgressTrack
+import it.michele.lumo.R
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.painterResource
+import androidx.tv.material3.Icon
+import androidx.tv.material3.LocalContentColor
 import it.michele.lumo.ui.components.ContentHeader
 import it.michele.lumo.ui.components.SidePanel
 import androidx.activity.compose.BackHandler
@@ -231,7 +240,7 @@ fun LiveScreen(
     val margins = if (previewing) Modifier.padding(horizontal = 40.dp, vertical = 24.dp) else Modifier
     Row(Modifier.fillMaxSize().then(margins)) {
         if (!previewing) {
-            SidePanel("TV in diretta") {
+            SidePanel("TV in diretta", compact = true) {
                 LazyColumn(
                     state = categoryState,
                     modifier = Modifier
@@ -259,26 +268,62 @@ fun LiveScreen(
                 ) {
                     itemsIndexed(catalog.categories, key = { _, it -> it.id }) { index, category ->
                         val selected = category.id == state.categoryId
-                        TvRow(
-                            onClick = { focusChannel() },
-                            selected = selected,
-                            selectedColor = SelectedOnPanel,
-                            modifier = (if (selected) Modifier.focusRequester(categoryFocus) else Modifier)
-                                .then(if (index == 0) Modifier.focusRequester(topFocus) else Modifier)
-                                .padding(horizontal = 4.dp)
-                                .onFocusChanged {
-                                    if (it.isFocused) {
-                                        inChannels = false
-                                        if (focusedCategory != index) topArmed = false
-                                        focusedCategory = index
-                                        if (!selected) {
-                                            onCategory(category.id)
-                                            scope.launch { channelState.scrollToItem(0) }
+                        val count = if (category.id == LiveCatalog.FAVORITES_ID) {
+                            state.favorites.count { catalog.channel(it) != null }
+                        } else {
+                            catalog.channels(category.id).size
+                        }
+                        val icon = when (category.id) {
+                            LiveCatalog.FAVORITES_ID -> R.drawable.ic_heart
+                            LiveCatalog.ALL_ID -> R.drawable.ic_grid
+                            else -> null
+                        }
+                        Column {
+                            TvRow(
+                                onClick = { focusChannel() },
+                                selected = selected,
+                                selectedColor = SelectedOnPanel,
+                                minHeight = 40.dp,
+                                modifier = (if (selected) Modifier.focusRequester(categoryFocus) else Modifier)
+                                    .then(if (index == 0) Modifier.focusRequester(topFocus) else Modifier)
+                                    .padding(horizontal = 4.dp)
+                                    .onFocusChanged {
+                                        if (it.isFocused) {
+                                            inChannels = false
+                                            if (focusedCategory != index) topArmed = false
+                                            focusedCategory = index
+                                            if (!selected) {
+                                                onCategory(category.id)
+                                                scope.launch { channelState.scrollToItem(0) }
+                                            }
                                         }
-                                    }
-                                },
-                        ) {
-                            Text(category.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    },
+                            ) {
+                                if (icon != null) Icon(painterResource(icon), null, Modifier.size(14.dp))
+                                Text(
+                                    category.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                // Il colore è quello della riga, che con il focus diventa scuro.
+                                Text(
+                                    "$count",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = LocalContentColor.current.copy(alpha = 0.7f),
+                                )
+                            }
+                            // Le prime due voci sono dell'app, le altre del fornitore.
+                            if (category.id == LiveCatalog.ALL_ID) {
+                                Box(
+                                    Modifier
+                                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                                        .fillMaxWidth()
+                                        .height(1.dp)
+                                        .background(ProgressTrack),
+                                )
+                            }
                         }
                     }
                 }
@@ -325,6 +370,7 @@ fun LiveScreen(
             onSelect = onPlay,
             selectedId = state.playing?.let { channels.getOrNull(it)?.id },
             showReplayMark = !previewing,
+            wide = !previewing,
             epg = state.epg,
             loadEpg = loadEpg,
             onFocus = { focusedChannel = it },

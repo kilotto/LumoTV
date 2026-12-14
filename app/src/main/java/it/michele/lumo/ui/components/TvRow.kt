@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
@@ -25,6 +26,7 @@ fun TvRow(
     onLongClick: (() -> Unit)? = null,
     /** Il fondo della riga scelta; dentro un pannello serve più chiaro. */
     selectedColor: Color = MaterialTheme.colorScheme.surface,
+    minHeight: Dp = 44.dp,
     content: @Composable RowScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -42,7 +44,7 @@ fun TvRow(
         ),
     ) {
         Row(
-            modifier = Modifier.heightIn(min = 44.dp).padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.heightIn(min = minHeight).padding(horizontal = 12.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
             content = content,
