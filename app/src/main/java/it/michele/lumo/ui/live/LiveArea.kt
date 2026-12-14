@@ -39,6 +39,7 @@ import it.michele.lumo.data.xtream.XtreamCredentials
 import it.michele.lumo.player.LivePlayer
 import it.michele.lumo.player.PlaybackState
 import it.michele.lumo.ui.components.rememberNow
+import it.michele.lumo.ui.guide.GuideLayout
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.rememberUpdatedState
 import it.michele.lumo.ui.library.SavedActions
@@ -61,7 +62,7 @@ fun LiveArea(
     credentials: XtreamCredentials,
     state: LiveState,
     viewModel: LiveViewModel,
-    guide: @Composable (fromFullscreen: Boolean) -> Unit,
+    guide: @Composable (hasVideo: Boolean) -> Unit,
     onHome: () -> Unit,
     actions: SavedActions,
     onWatched: (channelId: Int) -> Unit,
@@ -96,9 +97,21 @@ fun LiveArea(
         watched(id)
     }
 
-    Box(Modifier.fillMaxSize().background(if (fullscreen) Color.Black else Color.Transparent)) {
+        // Sotto la guida lo schermo intero è lo sfondo dell'app, non il nero del video.
+    val backdrop = when {
+        guideOpen -> MaterialTheme.colorScheme.background
+        fullscreen -> Color.Black
+        else -> Color.Transparent
+    }
+    Box(Modifier.fillMaxSize().background(backdrop)) {
         if (playing != null) {
-            val videoModifier = if (fullscreen) {
+            val videoModifier = if (guideOpen) {
+                // Nella guida il video continua in piccolo, in alto a destra.
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = GuideLayout.verticalMargin, end = GuideLayout.horizontalMargin)
+                    .size(GuideLayout.videoWidth, GuideLayout.videoHeight)
+            } else if (fullscreen) {
                 Modifier.fillMaxSize()
             } else {
                 Modifier
@@ -136,7 +149,7 @@ fun LiveArea(
                 guide = { guide(true) },
             )
         } else if (guideOpen) {
-            guide(false)
+            guide(playing != null)
         } else {
             LiveScreen(
                 state = state,

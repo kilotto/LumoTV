@@ -45,7 +45,7 @@ import kotlinx.coroutines.delay
 
 /**
  * Comandi del video a tutto schermo; il video sta sotto, in [LiveArea]. Su/giù scorrono i canali come
- * nella lista, sinistra apre la lista, destra o Menu la guida TV ([guide], sopra il video), OK mostra
+ * nella lista, sinistra apre la lista, destra o Menu la guida TV ([guide], con il video in piccolo), OK mostra
  * le informazioni, Indietro torna all'anteprima.
  */
 @Composable
@@ -119,7 +119,7 @@ fun PlayerScreen(
                 .focusProperties { canFocus = !guideOpen }.focusable(),
         )
 
-        if (playback == PlaybackState.Loading) {
+        if (playback == PlaybackState.Loading && !guideOpen) {
             Text("Carico il canale…", Modifier.align(Alignment.Center), color = Color.White)
         }
         if (notice != null && playback == PlaybackState.Playing && !listOpen && !guideOpen) {

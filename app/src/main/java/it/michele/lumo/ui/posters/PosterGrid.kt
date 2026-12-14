@@ -1,6 +1,6 @@
 package it.michele.lumo.ui.posters
 
-import it.michele.lumo.ui.theme.SelectedOnPanel
+import it.michele.lumo.R
 import it.michele.lumo.ui.components.ContentHeader
 import it.michele.lumo.ui.components.SidePanel
 import androidx.activity.compose.BackHandler
@@ -47,7 +47,7 @@ import it.michele.lumo.data.library.WatchProgress
 import it.michele.lumo.data.xtream.Title
 import it.michele.lumo.data.xtream.XtreamError
 import it.michele.lumo.ui.components.LumoButton
-import it.michele.lumo.ui.components.TvRow
+import it.michele.lumo.ui.components.CategoryRow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import it.michele.lumo.data.library.SavedList
@@ -171,7 +171,7 @@ fun <T : Title> PosterBrowser(
     BackHandler { if (inGrid) focusCategory() else onHome() }
 
     Row(Modifier.fillMaxSize()) {
-        SidePanel(texts.section) {
+        SidePanel(texts.section, compact = true) {
             LazyColumn(
                 state = categoryState,
                 modifier = Modifier
@@ -206,13 +206,30 @@ fun <T : Title> PosterBrowser(
             ) {
                 itemsIndexed(categories, key = { _, it -> it.id }) { index, category ->
                     val selected = category.id == categoryId
-                    TvRow(
+                    val icon = when (category.id) {
+                        TitleCatalog.FAVORITES_ID -> R.drawable.ic_heart
+                        TitleCatalog.WATCHLIST_ID -> R.drawable.ic_bookmark
+                        TitleCatalog.RECENT_ID -> R.drawable.ic_clock
+                        TitleCatalog.WATCHED_ID -> R.drawable.ic_check
+                        TitleCatalog.ALL_ID -> R.drawable.ic_grid
+                        else -> null
+                    }
+                    val count = when (category.id) {
+                        TitleCatalog.FAVORITES_ID -> favorites.count { catalog.title(it) != null }
+                        TitleCatalog.WATCHLIST_ID -> watchlist.count { catalog.title(it) != null }
+                        TitleCatalog.WATCHED_ID -> watched.count { catalog.title(it) != null }
+                        else -> catalog.titlesIn(category.id).size
+                    }
+                    CategoryRow(
+                        category.name,
+                        count,
+                        selected,
                         onClick = { focusGrid() },
-                        selected = selected,
-                        selectedColor = SelectedOnPanel,
+                        icon = icon,
+                        // Fino a qui le voci dell'app, poi quelle del fornitore.
+                        divider = category.id == TitleCatalog.ALL_ID,
                         modifier = (if (selected) Modifier.focusRequester(categoryFocus) else Modifier)
                             .then(if (index == 0) Modifier.focusRequester(topFocus) else Modifier)
-                            .padding(horizontal = 4.dp)
                             .onFocusChanged {
                                 if (it.isFocused) {
                                     // Tornando alle categorie, la griglia ricomincia dal primo film.
@@ -230,9 +247,7 @@ fun <T : Title> PosterBrowser(
                                     }
                                 }
                             },
-                    ) {
-                        Text(category.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
+                    )
                 }
             }
             // In fondo, per non spostare le categorie quando compare.

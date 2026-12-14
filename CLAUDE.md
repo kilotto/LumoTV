@@ -67,7 +67,7 @@ Obiettivo: Live con guida TV, Film, Serie, ricerca, Preferiti, Da vedere (separa
 - `ui/components/` `TvTextField`, `LumoButton`: usare questi per avere il focus coerente
 - `data/catalog/` catalogo Live e filtro adulti
 - `player/` `LivePlayer` (diretta e Replay) e `VideoPlayer` (film ed episodi), mai insieme; `PlayerFactory` crea ExoPlayer
-- `ui/login/`, `ui/home/`, `ui/live/` (lista canali, player, Replay), `ui/guide/` (guida TV), `ui/settings/` (Impostazioni a colonne)
+- `ui/login/`, `ui/home/`, `ui/live/` (lista canali, player, Replay), `ui/guide/` (guida TV a griglia), `ui/settings/` (Impostazioni a colonne)
 - `ui/posters/` griglia con categorie, locandine e pezzi delle schede, comuni a Film e Serie; `ui/video/` player di film ed episodi
 - `ui/movies/`, `ui/series/` stato e scheda di film e serie; `data/catalog/TitleCatalog` catalogo di entrambi
 - `data/library/` punto raggiunto in film ed episodi (per account), `Resume` sceglie da dove riprendere una serie; `Library` è l'insieme di Preferiti, Da vedere, canali recenti e Continua a guardare (regole in funzioni pure)
@@ -159,8 +159,8 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 - Il 14/12/2026 provate sulla TV la Home «Eclissi» e la «Palinsesto»: scelta **Palinsesto** (bozza B); Eclissi è stata tolta, non riproporla
 - Home (`ui/home/Schedule.kt`): barra a sinistra stretta (84 dp, icone con scritta, l'ora in fondo; riquadro del focus 52 dp al centro, con 16 dp per parte: i margini devono restare uguali), «Adesso in TV» in alto (canali recenti, poi i preferiti che mancano; senza recenti solo i preferiti), loghi dei canali su riquadro **avorio** staccato dal bordo (i loghi rossi sul grigio si perdevano)
 - Entrando nella barra con ◀ (o con Indietro dalle righe) si parte sempre da TV; tornando da una sezione il focus resta sulla sezione
-- TV in diretta (`ui/live/`, bozza A «righe»): categorie (senza la barra delle sezioni: provata e tolta, resta il doppio ◀; non riproporla), canali a riquadri con il programma in primo piano, canale e orario sotto, barra di avanzamento; focus con bordo avorio. In anteprima le categorie spariscono. Colonna categorie compatta (scelta A): titolo piccolo, righe da 40 dp su una riga sola, numero di canali, cuore e griglia su Preferiti e Tutti, linea dopo «Tutti i canali»; per ora solo nella TV (Film, Serie e Impostazioni da decidere) Loghi su avorio ovunque (anche guida e player)
-- Da fare, con conferma dell'utente a ogni passo: la guida TV a griglia orizzontale (orari in alto, linea dell'ora), poi il resto
+- TV in diretta (`ui/live/`, bozza A «righe»): categorie (senza la barra delle sezioni: provata e tolta, resta il doppio ◀; non riproporla), canali a riquadri con il programma in primo piano, canale e orario sotto, barra di avanzamento; focus con bordo avorio. In anteprima le categorie spariscono. Colonna categorie compatta (scelta A): titolo piccolo, righe da 40 dp su una riga sola, numero di canali, cuore e griglia su Preferiti e Tutti, linea dopo «Tutti i canali»; è `ui/components/CategoryRow`, usata da TV, Film e Serie (in Film e Serie icone anche per Da vedere, recenti e Visti). Impostazioni invariate. Loghi su avorio ovunque (anche guida e player)
+- Guida TV a griglia fatta (vedi «Guida TV e Replay»). Il resto della grafica si fa con conferma dell'utente a ogni passo
 - Sotto Cerca, «Aggiorna» riscarica canali, film, serie e guida, uno alla volta
 - I riquadri di caricamento sono opachi al 75% (solo lo sfondo): al 25% la scritta si confondeva con le locandine
 - La guida dei riquadri si chiede appena c'è il catalogo Live, senza aspettare film e serie, e solo per quelli a schermo
@@ -216,8 +216,9 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 
 ## Guida TV e Replay
 
-- Menu su un canale apre la guida; freccia destra la apre dal player e dal canale già in anteprima. Nel player sta sopra il video
-- Guida: un giorno alla volta, con i giorni come schede in alto; sinistra/destra cambiano giorno, Indietro o Menu chiudono. Aperta dallo schermo intero la chiudono destra, Indietro e Menu; sinistra non fa nulla (lì non si cambia giorno). Ora e dopo sotto il canale a fuoco e nella barra del player
+- Menu su un canale apre la guida; freccia destra la apre dal player e dal canale già in anteprima
+- Guida a griglia (bozza C): in alto il programma a fuoco, sotto 6 canali della categoria con 2 ore e mezza in orizzontale e la linea dell'ora. ▲▼ canale, ◀▶ programma (anche oltre mezzanotte), riavvolgi/avanti un giorno, Indietro o Menu chiudono. Se si sta guardando un canale il video continua in piccolo in alto a destra, con lo stesso player
+- Il focus della griglia è disegnato dall'app (riga e ora in `GuideState`, regole in `data/catalog/GuideGrid`): i tasti arrivano tutti a `GuideScreen`. Le guide complete si chiedono solo per le righe a schermo, una alla volta
 - OK su un programma passato (in archivio) lo rivede; su quello in onda chiede diretta o dall'inizio; su quelli futuri non fa nulla
 - Nel Replay: il primo OK mostra le informazioni, il secondo mette in pausa; play/pausa mette in pausa subito. Sinistra/destra saltano di 1 minuto, Indietro o la fine del programma tornano alla guida
 - Formati provati uno alla volta: HLS, TS, `timeshift.php`; l'ora è nel fuso del server
@@ -227,7 +228,8 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 
 ## Ancora da provare
 
-- TV in diretta nuova: anteprima con il logo accanto al titolo, lista canali dentro il player, guida e player con i loghi su avorio
+- Guida a griglia: provata sulla Fire TV con e senza video, dallo schermo intero, ritorno dal Replay e giorno precedente; da provare dall'anteprima, il passaggio oltre mezzanotte con ◀▶ e «Guarda in diretta / Dall'inizio»
+- TV in diretta nuova: lista canali dentro il player e barre del player con i loghi su avorio
 - Trailer: ricerca nelle altre versioni per le serie (per i film provata con il server finto) e messaggio di errore senza rete
 - Altissima qualità: serie, Ricerca e suggeriti sulla Fire TV (provati film, lista canali e l'interruttore)
 - Suggeriti per te: se con il catalogo vero i titoli proposti sono pertinenti (dipende dalle categorie del fornitore)

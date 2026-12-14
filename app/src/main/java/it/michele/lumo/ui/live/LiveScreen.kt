@@ -1,16 +1,7 @@
 package it.michele.lumo.ui.live
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import it.michele.lumo.ui.theme.SelectedOnPanel
-import it.michele.lumo.ui.theme.ProgressTrack
 import it.michele.lumo.R
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.res.painterResource
-import androidx.tv.material3.Icon
-import androidx.tv.material3.LocalContentColor
 import it.michele.lumo.ui.components.ContentHeader
 import it.michele.lumo.ui.components.SidePanel
 import androidx.activity.compose.BackHandler
@@ -48,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import it.michele.lumo.ui.components.LumoButton
-import it.michele.lumo.ui.components.TvRow
+import it.michele.lumo.ui.components.CategoryRow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import it.michele.lumo.data.catalog.LiveCatalog
@@ -278,53 +269,28 @@ fun LiveScreen(
                             LiveCatalog.ALL_ID -> R.drawable.ic_grid
                             else -> null
                         }
-                        Column {
-                            TvRow(
-                                onClick = { focusChannel() },
-                                selected = selected,
-                                selectedColor = SelectedOnPanel,
-                                minHeight = 40.dp,
-                                modifier = (if (selected) Modifier.focusRequester(categoryFocus) else Modifier)
-                                    .then(if (index == 0) Modifier.focusRequester(topFocus) else Modifier)
-                                    .padding(horizontal = 4.dp)
-                                    .onFocusChanged {
-                                        if (it.isFocused) {
-                                            inChannels = false
-                                            if (focusedCategory != index) topArmed = false
-                                            focusedCategory = index
-                                            if (!selected) {
-                                                onCategory(category.id)
-                                                scope.launch { channelState.scrollToItem(0) }
-                                            }
-                                        }
-                                    },
-                            ) {
-                                if (icon != null) Icon(painterResource(icon), null, Modifier.size(14.dp))
-                                Text(
-                                    category.name,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                // Il colore è quello della riga, che con il focus diventa scuro.
-                                Text(
-                                    "$count",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = LocalContentColor.current.copy(alpha = 0.7f),
-                                )
-                            }
+                        CategoryRow(
+                            category.name,
+                            count,
+                            selected,
+                            onClick = { focusChannel() },
+                            icon = icon,
                             // Le prime due voci sono dell'app, le altre del fornitore.
-                            if (category.id == LiveCatalog.ALL_ID) {
-                                Box(
-                                    Modifier
-                                        .padding(horizontal = 14.dp, vertical = 6.dp)
-                                        .fillMaxWidth()
-                                        .height(1.dp)
-                                        .background(ProgressTrack),
-                                )
-                            }
-                        }
+                            divider = category.id == LiveCatalog.ALL_ID,
+                            modifier = (if (selected) Modifier.focusRequester(categoryFocus) else Modifier)
+                                .then(if (index == 0) Modifier.focusRequester(topFocus) else Modifier)
+                                .onFocusChanged {
+                                    if (it.isFocused) {
+                                        inChannels = false
+                                        if (focusedCategory != index) topArmed = false
+                                        focusedCategory = index
+                                        if (!selected) {
+                                            onCategory(category.id)
+                                            scope.launch { channelState.scrollToItem(0) }
+                                        }
+                                    }
+                                },
+                        )
                     }
                 }
                 if (topArmed) {

@@ -15,3 +15,5 @@ val SelectedOnPanel = Color(0xFF24506A)
 val ErrorColor = Color(0xFFFFB4A2)
 /** La parte ancora da vedere nelle barre di avanzamento: si deve distinguere anche sui riquadri. */
 val ProgressTrack = Color(0xFF45606E)
+/** La linea dell'ora nella guida a griglia. */
+val NowLine = Color(0xFFFFB4A2)
