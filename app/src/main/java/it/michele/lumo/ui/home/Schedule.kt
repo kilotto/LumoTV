@@ -96,8 +96,8 @@ fun SectionRail(
                 modifier = (if (section == current) Modifier.focusRequester(currentFocus) else Modifier)
                     .then(if (section == Section.LIVE) Modifier.focusRequester(tvFocus) else Modifier),
             )
-            // Sotto la ricerca: non è una sezione, riscarica canali, film e serie restando qui.
-            if (section == Section.SEARCH) {
+            // Sotto la guida: non è una sezione, riscarica canali, film e serie restando qui.
+            if (section == Section.GUIDE) {
                 RailItem(R.drawable.ic_refresh, "Aggiorna", "Aggiorna i contenuti", onClick = onRefresh, modifier = Modifier)
             }
         }
@@ -112,6 +112,7 @@ private val Section.railIcon: Int
         Section.MOVIES -> R.drawable.ic_movie
         Section.SERIES -> R.drawable.ic_series
         Section.SEARCH -> R.drawable.ic_search
+        Section.GUIDE -> R.drawable.ic_guide
         Section.SETTINGS -> R.drawable.ic_settings
     }
 

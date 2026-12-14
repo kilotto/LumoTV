@@ -124,8 +124,11 @@ class MainActivity : ComponentActivity() {
         var fromSearch by rememberSaveable { mutableStateOf(false) }
         val searchSpot = remember { mutableStateOf<HomeSpot?>(null) }
         val searchColumn = rememberLazyListState()
+        // Scelta la guida dalla barra: si apre quando ci sono i canali.
+        var guidePending by rememberSaveable { mutableStateOf(false) }
 
         fun goHome() {
+            guidePending = false
             fromHome = false
             direct = false
             fromSearch = false
@@ -151,6 +154,7 @@ class MainActivity : ComponentActivity() {
             liveViewModel.backToList()
             moviesViewModel.closeAll()
             seriesViewModel.closeAll()
+            guidePending = target == Section.GUIDE
             section = target
         }
 
@@ -368,6 +372,13 @@ class MainActivity : ComponentActivity() {
 
         val live by liveViewModel.state.collectAsStateWithLifecycle()
         LaunchedEffect(home.credentials) { liveViewModel.load(home.credentials) }
+        if (guidePending) {
+            LaunchedEffect(Unit) {
+                liveViewModel.openGuideFromHome()
+                guidePending = false
+            }
+            return
+        }
         val replay = live.replay
         // Tornati alla lista, lo schermo intero successivo non riporta più alla Home.
         LaunchedEffect(live.fullscreen, live.replay) {
@@ -383,9 +394,17 @@ class MainActivity : ComponentActivity() {
                     onMove = liveViewModel::moveGuide,
                     loadRow = liveViewModel::loadGuideRow,
                     onReplay = liveViewModel::startReplay,
-                    onLive = liveViewModel::watchGuideChannel,
+                    onLive = {
+                        // Aperta dalla Home: anche la diretta, chiusa, riporta lì.
+                        if (section == Section.GUIDE) direct = true
+                        liveViewModel.watchGuideChannel()
+                    },
                     onRetry = liveViewModel::retryGuideRow,
-                    onClose = liveViewModel::closeGuide,
+                    onClose = {
+                        liveViewModel.closeGuide()
+                        // Sopra il video si chiude e basta.
+                        if (section == Section.GUIDE && live.playing == null) leave()
+                    },
                     hasVideo = hasVideo,
                 )
             }
@@ -425,7 +444,7 @@ class MainActivity : ComponentActivity() {
      */
     @Composable
     private fun waitingFor(section: Section?, credentials: XtreamCredentials): String? = when (section) {
-        Section.LIVE -> {
+        Section.LIVE, Section.GUIDE -> {
             val state = liveViewModel.state.collectAsStateWithLifecycle()
             LaunchedEffect(credentials) { liveViewModel.load(credentials) }
             val waiting by remember(state) { derivedStateOf { state.value.run { catalog == null && error == null } } }

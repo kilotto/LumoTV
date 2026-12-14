@@ -6,7 +6,6 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,7 +37,13 @@ import it.michele.lumo.ui.components.LumoButton
 import it.michele.lumo.ui.components.ProgressLine
 import it.michele.lumo.ui.posters.Credit
 import it.michele.lumo.ui.posters.DetailBackdrop
-import it.michele.lumo.ui.posters.DetailPoster
+import it.michele.lumo.ui.posters.FavoriteButton
+import it.michele.lumo.ui.posters.WatchlistButton
+import it.michele.lumo.R
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
 import it.michele.lumo.ui.posters.Shelf
 import it.michele.lumo.ui.posters.TrailerButton
 import it.michele.lumo.ui.posters.timecode
@@ -91,62 +96,41 @@ fun MovieDetailScreen(
     BackHandler { onBack() }
 
     Box(Modifier.fillMaxSize()) {
-        DetailBackdrop(info?.backdrop)
+        // La locandina di ripiego solo quando si sa che lo sfondo non c'è.
+        val fallback = (info?.poster ?: movie.icon).takeIf { info != null || detail.error != null }
+        DetailBackdrop(info?.backdrop, fallback)
         Box(Modifier.size(1.dp).focusProperties { canFocus = !settled }.focusable())
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(vertical = 32.dp)) {
-            Row(Modifier.padding(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                DetailPoster(info?.poster ?: movie.icon)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(title, style = MaterialTheme.typography.headlineMedium)
-                    val rating = info?.rating ?: movie.rating
-                    val facts = listOfNotNull(
-                        info?.releaseDate?.let(MovieTitles::year) ?: titleYear,
-                        info?.durationSeconds?.let(::length),
-                        info?.genre,
-                        rating.takeIf { it > 0 }?.let { "★ " + String.format(Locale.ITALY, "%.1f", it) },
-                        MovieTitles.quality(info?.width, info?.height) ?: catalog.quality(movie),
+            // Le scritte poggiano in basso, sopra i pulsanti; sotto si affaccia la prima riga.
+            Column(
+                Modifier.padding(horizontal = 48.dp).heightIn(min = 400.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom),
+            ) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+                    modifier = Modifier.widthIn(max = 640.dp),
+                )
+                val rating = info?.rating ?: movie.rating
+                val facts = listOfNotNull(
+                    info?.releaseDate?.let(MovieTitles::year) ?: titleYear,
+                    info?.durationSeconds?.let(::length),
+                    info?.genre,
+                    rating.takeIf { it > 0 }?.let { "★ " + String.format(Locale.ITALY, "%.1f", it) },
+                    MovieTitles.quality(info?.width, info?.height) ?: catalog.quality(movie),
+                )
+                if (facts.isNotEmpty()) {
+                    Text(
+                        facts.joinToString("   ·   "),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (facts.isNotEmpty()) {
-                        Text(
-                            facts.joinToString("  ·  "),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    FlowRow(
-                        Modifier.focusGroup().onFocusChanged {
-                            // Tornando sui pulsanti si rivede anche il titolo.
-                            if (it.hasFocus) scope.launch { scroll.animateScrollTo(0) }
-                        },
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        if (progress?.resumable == true) {
-                            LumoButton(
-                                "Riprendi da ${timecode(progress.positionMillis)}",
-                                { onPlay(false) },
-                                Modifier.focusRequester(playFocus),
-                            )
-                            LumoButton("Dall'inizio", { onPlay(true) })
-                        } else {
-                            LumoButton("Riproduci", { onPlay(true) }, Modifier.focusRequester(playFocus))
-                        }
-                        info?.trailer?.let { TrailerButton(it) }
-                        LumoButton(if (actions.isFavorite(saved)) "♥ Preferito" else "♡ Preferiti", { actions.toggleFavorite(saved) })
-                        LumoButton(if (actions.inWatchlist(saved)) "✓ Da vedere" else "+ Da vedere", { actions.toggleWatchlist(saved) })
-                        if (detail.error != null) {
-                            LumoButton("Ricarica dettagli", {
-                                // Il pulsante sparisce: il focus passa prima a Riproduci.
-                                playFocus.requestFocus()
-                                onRetry()
-                            })
-                        }
-                    }
-                    if (progress?.resumable == true) ProgressLine(progress.fraction, Modifier.width(240.dp))
+                }
+                Column(Modifier.widthIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     when {
                         info != null -> {
                             info.plot?.let {
-                                Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 6, overflow = TextOverflow.Ellipsis)
+                                Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)
                             }
                             info.director?.let { Credit("Regia", it) }
                             info.cast?.let { Credit("Cast", it) }
@@ -158,6 +142,37 @@ fun MovieDetailScreen(
                         else -> Text("Carico i dettagli…", style = MaterialTheme.typography.bodyMedium)
                     }
                 }
+                FlowRow(
+                    Modifier.padding(top = 8.dp).focusGroup().onFocusChanged {
+                        // Tornando sui pulsanti si rivede anche il titolo.
+                        if (it.hasFocus) scope.launch { scroll.animateScrollTo(0) }
+                    },
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (progress?.resumable == true) {
+                        LumoButton(
+                            "Riprendi da ${timecode(progress.positionMillis)}",
+                            { onPlay(false) },
+                            Modifier.focusRequester(playFocus),
+                            R.drawable.ic_play,
+                        )
+                        LumoButton("Dall'inizio", { onPlay(true) }, icon = R.drawable.ic_replay)
+                    } else {
+                        LumoButton("Riproduci", { onPlay(true) }, Modifier.focusRequester(playFocus), R.drawable.ic_play)
+                    }
+                    info?.trailer?.let { TrailerButton(it) }
+                    FavoriteButton(actions.isFavorite(saved)) { actions.toggleFavorite(saved) }
+                    WatchlistButton(actions.inWatchlist(saved)) { actions.toggleWatchlist(saved) }
+                    if (detail.error != null) {
+                        LumoButton("Ricarica dettagli", {
+                            // Il pulsante sparisce: il focus passa prima a Riproduci.
+                            playFocus.requestFocus()
+                            onRetry()
+                        })
+                    }
+                }
+                if (progress?.resumable == true) ProgressLine(progress.fraction, Modifier.width(240.dp))
             }
             if (detail.versions.isNotEmpty()) {
                 Shelf("Altre versioni", detail.versions, returning.takeIf { inVersions }, relatedFocus, onOpen, qualityOf, options, mark, progressOf)

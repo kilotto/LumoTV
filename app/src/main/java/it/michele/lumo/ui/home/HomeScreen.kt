@@ -51,6 +51,7 @@ enum class Section(val title: String) {
     MOVIES("Film"),
     SERIES("Serie TV"),
     SEARCH("Cerca"),
+    GUIDE("Guida TV"),
     SETTINGS("Impostazioni"),
 }
 

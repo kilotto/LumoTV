@@ -151,6 +151,7 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 
 - Sezioni nella barra a sinistra; righe: Adesso in TV, Continua a guardare, Nuovi film, Serie aggiornate, Film e Serie da vedere, Film e Serie preferite. Le righe vuote non compaiono
 - La Home scarica i tre cataloghi, uno alla volta
+- Nella barra, sotto Cerca, «Guida TV» (poi Aggiorna): apre la griglia sulla categoria e sul canale visti per ultimi; Indietro torna alla Home, anche dalla diretta scelta lì
 - Da Continua a guardare il video parte subito e alla chiusura si torna alla Home; anche un canale scelto in Home va a schermo intero e Indietro torna alla Home
 - Indietro dalle righe torna alla barra delle sezioni
 
@@ -161,6 +162,12 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 - Entrando nella barra con ◀ (o con Indietro dalle righe) si parte sempre da TV; tornando da una sezione il focus resta sulla sezione
 - TV in diretta (`ui/live/`, bozza A «righe»): categorie (senza la barra delle sezioni: provata e tolta, resta il doppio ◀; non riproporla), canali a riquadri con il programma in primo piano, canale e orario sotto, barra di avanzamento; focus con bordo avorio. In anteprima le categorie spariscono. Colonna categorie compatta (scelta A): titolo piccolo, righe da 40 dp su una riga sola, numero di canali, cuore e griglia su Preferiti e Tutti, linea dopo «Tutti i canali»; è `ui/components/CategoryRow`, usata da TV, Film e Serie (in Film e Serie icone anche per Da vedere, recenti e Visti). Impostazioni invariate. Loghi su avorio ovunque (anche guida e player)
 - Guida TV a griglia fatta (vedi «Guida TV e Replay»). Il resto della grafica si fa con conferma dell'utente a ogni passo
+- Schermate rimanenti: il 14/12/2026 approvate tutte le varianti A dei mockup (https://claude.ai/artifact/CtQGbaroY8VWrd4wiQrrHL), da realizzare a tappe: prima griglia e schede di Film e Serie, poi le barre dei player, poi Ricerca, Impostazioni, Accesso, menu ed errori
+  - Griglia: in testa il titolo a fuoco (anno, voto, qualità, punto raggiunto; niente trama, per non interrogare il server a ogni spostamento), 5 colonne
+  - Scheda film «prima serata»: sfondo a tutto schermo senza locandina, pulsanti in riga, altre versioni e simili sotto. Scheda serie: stagioni a pillole, episodi a riquadri orizzontali
+  - Barre del player a fascia in basso, per diretta, Replay, film ed episodi
+  - Griglia e schede fatte il 15/12/2026. Senza immagine di sfondo la scheda mette la locandina a destra, sfumata
+  - Scheda serie: in verticale si scorre solo per ciò che non si vede (`OnlyIfHidden`), perché lo scorrimento automatico della TV toglieva il titolo; non rimetterlo
 - Sotto Cerca, «Aggiorna» riscarica canali, film, serie e guida, uno alla volta
 - I riquadri di caricamento sono opachi al 75% (solo lo sfondo): al 25% la scritta si confondeva con le locandine
 - La guida dei riquadri si chiede appena c'è il catalogo Live, senza aspettare film e serie, e solo per quelli a schermo
@@ -199,7 +206,7 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 
 - Pulsante «Trailer» nelle schede di film e serie solo se il fornitore manda il codice YouTube (senza TMDB), anche per un'altra versione dello stesso titolo (chieste una alla volta, al massimo 6): a tutto schermo dentro Lumo (player incorporato di YouTube in una WebView): OK pausa, ◀▶ 10 secondi, Indietro torna alla scheda. L'app YouTube non va bene: con Indietro non si torna a Lumo
 - Categorie a sinistra e griglia di locandine (5 colonne), con il voto sulla locandina. Niente righe di aiuto sui tasti sopra le categorie. Tornando alle categorie la griglia ricomincia dal primo film; solo chiudendo la scheda si ritrova il film aperto. Prime categorie: «Aggiunti di recente» (300, una versione per titolo) e «Tutti i film»; ordine sempre dal più recente
-- Scheda: informazioni, Riproduci oppure Riprendi/Dall'inizio, «Altre versioni» e «Potrebbe piacerti anche» (senza TMDB, come nella versione Apple)
+- Scheda: informazioni in basso a sinistra sopra lo sfondo, Riproduci oppure Riprendi/Dall'inizio, «Altre versioni» e «Potrebbe piacerti anche» (senza TMDB, come nella versione Apple)
 - Etichetta di qualità in alto a sinistra sulle locandine: dal titolo o dalla categoria, oppure dalla risoluzione quando si legge la scheda (molti film del fornitore non la indicano). Sotto le versioni c’è solo il titolo
 - Punto raggiunto salvato sul dispositivo: si riprende oltre i 30 secondi, oltre il 95% il film è «Visto»
 - Player: primo OK informazioni, secondo pausa; ◀▶ 10 secondi, riavvolgi/avanti 1 minuto; Menu sceglie audio e sottotitoli; Indietro torna alla scheda. Audio italiano se c'è
@@ -209,7 +216,7 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 ## Serie
 
 - Griglia, versioni, simili e player come nei Film; prime categorie «Aggiunte di recente» (per ultimo aggiornamento) e «Tutte le serie»
-- Scheda: un solo pulsante che cambia scritta (Guarda, Riprendi, Prossimo, Rivedi), stagioni in riga (il focus le seleziona, entrando si va su quella a schermo), episodi sotto
+- Scheda: un solo pulsante che cambia scritta (Guarda, Riprendi, Prossimo, Rivedi), stagioni a pillole (il focus le seleziona, entrando si va su quella a schermo), episodi a riquadri in una riga con sotto titolo intero e trama di quello a fuoco
 - Menu su un episodio: Riproduci dall'inizio, visto/non visto, visti fino a qui
 - A fine episodio avviso di 10 secondi e poi parte il successivo, anche della stagione dopo; OK parte subito, Indietro torna alla scheda. Nei film si torna subito alla scheda
 - Da fare in Tappa 6 se serve: etichette «Completata» e «Nuovi episodi» (non richieste)
@@ -228,6 +235,7 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 
 ## Ancora da provare
 
+- Griglia e schede nuove: provate sulla Fire TV via ADB; da provare il menu su un episodio, il ritorno dal player sull'episodio, una scheda senza sfondo, una serie con una stagione sola e i messaggi di errore
 - Guida a griglia: provata sulla Fire TV con e senza video, dallo schermo intero, ritorno dal Replay e giorno precedente; da provare dall'anteprima, il passaggio oltre mezzanotte con ◀▶ e «Guarda in diretta / Dall'inizio»
 - TV in diretta nuova: lista canali dentro il player e barre del player con i loghi su avorio
 - Trailer: ricerca nelle altre versioni per le serie (per i film provata con il server finto) e messaggio di errore senza rete
