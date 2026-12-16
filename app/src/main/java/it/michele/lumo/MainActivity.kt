@@ -303,6 +303,8 @@ class MainActivity : ComponentActivity() {
                 error = live.error ?: movies.error ?: series.error,
                 spot = searchSpot,
                 column = searchColumn,
+                epg = live.epg,
+                loadEpg = liveViewModel::loadNowNext,
                 onQuery = searchViewModel::setQuery,
                 onRetry = { scope.launch { retryCatalogs(home.credentials) } },
                 onBack = ::goHome,
