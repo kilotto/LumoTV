@@ -71,6 +71,10 @@ import it.michele.lumo.ui.home.Section
 import it.michele.lumo.ui.settings.SettingsScreen
 import it.michele.lumo.ui.login.LoginScreen
 import it.michele.lumo.ui.theme.LumoTheme
+import it.michele.lumo.ui.update.UpdateScreen
+import it.michele.lumo.ui.update.UpdateState
+import it.michele.lumo.ui.update.UpdateViewModel
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 
 class MainActivity : ComponentActivity() {
     private val viewModel: AppViewModel by viewModels()
@@ -79,6 +83,7 @@ class MainActivity : ComponentActivity() {
     private val seriesViewModel: SeriesViewModel by viewModels()
     private val libraryViewModel: LibraryViewModel by viewModels()
     private val searchViewModel: SearchViewModel by viewModels()
+    private val updateViewModel: UpdateViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -94,24 +99,58 @@ class MainActivity : ComponentActivity() {
                     ),
                 ) {
                     val screen by viewModel.screen.collectAsStateWithLifecycle()
-                    when (val current = screen) {
-                        Screen.Starting -> Unit
-                        is Screen.Login -> LoginScreen(
-                            state = current,
-                            onLogin = viewModel::login,
-                            onCancel = viewModel::cancelLogin,
-                            onClose = viewModel::closeEditing,
+                    val update by updateViewModel.ui.collectAsStateWithLifecycle()
+                    // La schermata dell'aggiornamento prende il posto del resto (così il focus non finisce sotto);
+                    // lo stato di ciò che c'era sotto si conserva.
+                    val showUpdate = update.visible && (screen as? Screen.Home)?.account != null
+                    val holder = rememberSaveableStateHolder()
+                    LaunchedEffect(showUpdate) {
+                        // Nessuno stream aperto mentre si scarica (una sola connessione).
+                        if (showUpdate) {
+                            liveViewModel.backToList()
+                            moviesViewModel.closeAll()
+                            seriesViewModel.closeAll()
+                        }
+                    }
+                    LaunchedEffect(update.state is UpdateState.Downloaded) {
+                        if (update.state is UpdateState.Downloaded) updateViewModel.install(this@MainActivity)
+                    }
+                    if (showUpdate) {
+                        UpdateScreen(
+                            state = update.state,
+                            currentVersion = remember { currentVersionName() },
+                            onDownload = updateViewModel::download,
+                            onDismiss = updateViewModel::dismiss,
+                            onInstall = { updateViewModel.install(this@MainActivity) },
+                            onOpenPermission = { updateViewModel.openPermissionSettings(this@MainActivity) },
                         )
-                        is Screen.Home -> Signed(current)
+                    } else holder.SaveableStateProvider("main") {
+                        when (val current = screen) {
+                            Screen.Starting -> Unit
+                            is Screen.Login -> LoginScreen(
+                                state = current,
+                                onLogin = viewModel::login,
+                                onCancel = viewModel::cancelLogin,
+                                onClose = viewModel::closeEditing,
+                            )
+                            is Screen.Home -> Signed(current, update.state)
+                        }
                     }
                 }
             }
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        updateViewModel.onResume(this)
+    }
+
+    private fun currentVersionName() = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
+
     /** Dopo l'accesso: la Home e da lì le sezioni. */
     @Composable
-    private fun Signed(home: Screen.Home) {
+    private fun Signed(home: Screen.Home, update: UpdateState) {
         var section by rememberSaveable { mutableStateOf<Section?>(null) }
         var lastSection by rememberSaveable { mutableStateOf(Section.LIVE) }
         // La sezione è stata aperta da un riquadro della Home, non dal suo pulsante.
@@ -249,6 +288,9 @@ class MainActivity : ComponentActivity() {
                     goHome()
                     viewModel.logout()
                 },
+                update = update,
+                onCheckUpdate = updateViewModel::checkNow,
+                onOpenUpdate = updateViewModel::open,
                 hideSuperHigh = live.hideSuperHigh,
                 onHideSuperHigh = { hide ->
                     liveViewModel.setHideSuperHigh(hide)

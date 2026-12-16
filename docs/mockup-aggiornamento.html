@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><title>Mockup aggiornamento Lumo</title>
+<style>
+:root{--bg:#08161F;--surf:#12303F;--ivory:#F2E6D0;--muted:#B9B3A6;--sel:#24506A;--err:#FFB4A2;--track:#45606E}
+body{margin:0;background:#222;font-family:system-ui,sans-serif;color:var(--ivory);padding:24px}
+h2{font:600 15px system-ui;color:#ccc;margin:28px 0 8px}
+.tv{width:960px;height:540px;background:var(--bg);border-radius:6px;position:relative;overflow:hidden}
+.pad{position:absolute;inset:0;padding:56px 90px}
+h1{font:600 34px Georgia,serif;margin:0 0 6px}
+p{font-size:20px;color:var(--muted);margin:6px 0;line-height:1.35}
+.panel{background:var(--surf);border-radius:14px;padding:22px 28px;margin-top:22px}
+.row{display:flex;justify-content:space-between;align-items:center;background:#0F2535;border-radius:10px;padding:16px 22px;font-size:20px;margin-bottom:10px}
+.row b{font-weight:500}.row span{color:var(--muted)}
+.focus{outline:3px solid var(--ivory);background:var(--sel)}
+.btns{display:flex;gap:16px;margin-top:26px}
+.btn{padding:14px 30px;border-radius:10px;background:#0F2535;font-size:20px}
+.btn.focus{background:var(--ivory);color:var(--bg);outline:none;box-shadow:0 0 0 3px var(--ivory)}
+.bar{height:12px;background:var(--track);border-radius:6px;margin-top:18px;overflow:hidden}
+.bar i{display:block;height:100%;width:42%;background:var(--ivory)}
+.err{color:var(--err)}
+.badge{display:inline-block;background:var(--ivory);color:var(--bg);border-radius:20px;padding:2px 12px;font-size:16px;margin-left:10px;vertical-align:middle}
+ol{font-size:20px;color:var(--muted);line-height:1.6;padding-left:26px;margin:10px 0}
+</style></head><body>
+
+<h2>1 · Impostazioni → riga "Versione" (focus sulla riga)</h2>
+<div class="tv"><div class="pad">
+<h1>Impostazioni</h1>
+<div class="panel" style="margin-top:14px">
+<div class="row"><b>Account</b><span>demo@server</span></div>
+<div class="row focus"><b>Versione 1.0</b><span>Aggiornamento disponibile: 1.1 <span class="badge">Nuova</span></span></div>
+<div class="row"><b>Esci</b><span></span></div>
+</div></div></div>
+
+<h2>2 · Schermata "Aggiornamento disponibile" (anche proposta all'avvio, dopo la Home)</h2>
+<div class="tv"><div class="pad">
+<h1>Aggiornamento disponibile</h1>
+<p>Lumo 1.1 è pronta (tu hai la 1.0).</p>
+<div class="panel"><p style="margin:0;color:var(--ivory)">Novità</p><p>• Correzioni alla Guida TV<br>• Ricerca più veloce</p></div>
+<div class="btns"><div class="btn focus">Aggiorna ora</div><div class="btn">Più tardi</div></div>
+<p style="font-size:16px;margin-top:22px">Verrà scaricato un file di circa 38 MB. I tuoi dati restano al loro posto.</p>
+</div></div>
+
+<h2>3 · Scaricamento (Indietro = annulla, con conferma implicita: torna alla schermata 2)</h2>
+<div class="tv"><div class="pad">
+<h1>Scarico Lumo 1.1…</h1>
+<p>16 MB di 38 MB</p>
+<div class="bar"><i></i></div>
+<div class="btns"><div class="btn focus">Annulla</div></div>
+</div></div>
+
+<h2>4 · Permesso "installa app sconosciute" (solo la prima volta)</h2>
+<div class="tv"><div class="pad">
+<h1>Serve un permesso</h1>
+<p>Per installare l'aggiornamento Android deve consentire a Lumo di installare app. Lo fai una volta sola:</p>
+<ol><li>Premi "Apri impostazioni"</li><li>Attiva l'interruttore accanto a Lumo</li><li>Premi Indietro per tornare qui</li></ol>
+<div class="btns"><div class="btn focus">Apri impostazioni</div><div class="btn">Annulla</div></div>
+</div></div>
+
+<h2>5 · Errori (stesso schema, focus su "Riprova"; messaggio che dice cosa fare)</h2>
+<div class="tv"><div class="pad">
+<h1 class="err">Aggiornamento non riuscito</h1>
+<p><b style="color:var(--ivory)">Una sola, a seconda del caso:</b></p>
+<p>• Rete assente: controlla il Wi-Fi e riprova.<br>• Spazio insufficiente: libera almeno 80 MB (Impostazioni Fire TV → Applicazioni).<br>• File non valido: il file scaricato è danneggiato, è stato scartato. Riprova più tardi.<br>• Nessun aggiornamento trovato: hai già l'ultima versione.</p>
+<div class="btns"><div class="btn focus">Riprova</div><div class="btn">Chiudi</div></div>
+</div></div>
+
+<p style="color:#888;margin-top:20px">Dopo "Aggiorna ora" e il file verificato (SHA-256), si apre la finestra di installazione di Android: lì serve l'OK con il telecomando.</p>
+</body></html>

@@ -1,0 +1,33 @@
+# Tappa 9 (APK firmato + aggiornamento guidato) e 9b (approvazione dispositivi)
+
+## Perché
+L'APK passato agli amici non si può richiamare. Si può però far sì che resti aggiornabile e, in seguito, che funzioni solo con l'ok dell'utente.
+
+## Tappa 9
+- **Firma stabile**: stessa chiave per sempre (senza, Android rifiuta gli aggiornamenti e serve disinstallare perdendo i dati). Chiave fuori dal repo, con backup. Nessuna password nel codice o nei commit.
+- **Aggiornamento guidato** (va nella prima versione distribuita):
+  - All'avvio (e da Impostazioni) l'app legge un piccolo file pubblico con ultima versione e link all'APK. Nessun dato dell'utente inviato, nessuna credenziale.
+  - Se c'è una versione più nuova, propone "Aggiorna ora": scarica l'APK, lo verifica (hash SHA-256 nel file) e apre l'installazione di Android.
+  - Serve il permesso "installa app sconosciute" (guidare l'utente nelle Impostazioni) e un OK di conferma di Android: non si può evitare.
+  - Tutto con il telecomando: focus visibile, Indietro prevedibile. Messaggi in italiano per rete assente, file non valido, spazio insufficiente.
+  - Il download non deve tenere aperto uno stream: fermare il player prima. Supporto server HTTP non necessario qui, ma il link dell'APK in HTTPS.
+- Prima di iniziare: mockup della schermata e conferma dell'hosting del file (GitHub o Cloudflare).
+
+## Tappa 9b (rimandata, non iniziare finché l'utente non lo chiede)
+Controllo installazioni con approvazione, aggiunto con un aggiornamento normale:
+- Primo avvio: ID dispositivo + codice breve a schermo, "In attesa di approvazione".
+- Server minimo (idea: Cloudflare Worker + KV): `register`, `status`, `approve`, `revoke`. Notifica all'utente (Telegram o ntfy) con Approva/Rifiuta.
+- Token firmato (Ed25519, chiave pubblica nell'app), valido 30 giorni e rinnovato; la revoca vale al rinnovo.
+- Variante: codici invito per amico con limite di dispositivi; approvazione manuale solo per i dispositivi in più.
+- Il server riceve solo ID dispositivo, modello e versione: mai credenziali o URL Xtream. Dirlo agli amici.
+- Limite noto: chi smonta l'APK può togliere il controllo. Accettato per uso tra amici.
+
+## Stato tappa 9 (16/12/2026): scritta, da provare sulla Fire TV
+- **Firma**: `~/.lumo-signing/lumo-release.jks` + `keystore.properties` (password casuale, fuori dal repo). `app/build.gradle.kts` firma la release se il file esiste. **Backup della cartella a carico dell'utente**: senza, nessun aggiornamento possibile.
+- **Hosting**: repo pubblico (storia controllata, nessun segreto). File `versione.json` e APK come allegati della release GitHub; indirizzo stabile `.../releases/latest/download/versione.json` (`UpdateClient.MANIFEST_URL`).
+- **Codice**: `data/update/` (`UpdateInfo` + `UpdateError`, `UpdateClient` con SHA-256), `ui/update/` (`UpdateViewModel`, `UpdateScreen`). Controllo all'avvio (la proposta compare solo se arriva entro 20 s), riga in Impostazioni → Informazioni. Durante la schermata gli stream vengono chiusi. FileProvider `${applicationId}.update` su `cache/update/`.
+- **Android 7.1 (API 25)**: niente permesso per app; si usa l'interruttore generale "origini sconosciute".
+- **Pubblicare**: `scripts/pubblica-release.sh "novità" ...` prepara i file in `build/release/`; con `--pubblica` crea la release su GitHub. Prima alzare `versionCode` e `versionName` in `app/build.gradle.kts`.
+- **Prova senza pubblicare** (fatta il 17/12/2026, riuscita su AFTKRT): build release con `-PprovaSuffix=1 -PprovaManifest=http://<ip-mac>:8000/versione.json` (installata e offerta, con `versionCode` diverso), `versione.json` + APK serviti da `python3 -m http.server 8000`, finto Xtream (risposta `user_info` con `auth:1`) su :8080 per entrare. `provaManifest` vuoto in ogni build vera. Sulla Fire TV la pagina permessi è "Installa app sconosciute" e Android conferma "i tuoi dati non andranno persi".
+- **R8**: con `kotlin.**` in `packageScope` la release crashava all'avvio (`IllegalAccessError kotlin.text`): tolto. Le release non erano mai state provate sul dispositivo prima di questa tappa.
+- **Da fare**: la prima release vera richiede di disinstallare la versione debug dalla Fire TV di prova (firma diversa): chiedere l'ok all'utente.
