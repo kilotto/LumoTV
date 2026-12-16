@@ -1,0 +1,37 @@
+# TV in diretta, anteprima, Guida TV e Replay
+
+## Anteprima nella lista canali
+
+- Primo OK su un canale: spariscono le categorie, lista a sinistra e anteprima a destra con le informazioni sotto. OK su un altro canale cambia l'anteprima; secondo OK sullo stesso: schermo intero senza riaprire lo stream (se l'anteprima è in errore, riprova)
+- Indietro: dallo schermo intero torna all'anteprima, poi ferma il video e rimostra le categorie. ◀ nell'anteprima fa come Indietro
+- ▶ va un passo avanti: categorie → canali → anteprima → guida. ▶ su un canale diverso da quello in anteprima cambia anteprima
+- Dopo 5 secondi senza tasti il focus torna sul canale in anteprima
+- `ui/live/LiveArea.kt` possiede player e video: passando tra anteprima e schermo intero cambia solo la dimensione del video. Non ricreare la `PlayerView` né spostarla in un altro punto della composizione
+
+## Decisioni sul player Live
+
+- Nel player giù va al canale sotto nella lista (numero successivo), su a quello sopra
+- Nel player: su/giù cambiano canale, sinistra apre la lista, OK le informazioni, Indietro torna all'anteprima
+- Sulle categorie ◀ non faceva nulla: ora premuto due volte porta alla prima categoria (avviso dopo la prima)
+- Nelle barre informazioni il titolo del programma si mostra sempre per intero; codec, audio e Replay sono etichette sulla riga del canale
+- Ogni riga della lista mostra «Ora: …»; la guida si chiede solo per le righe a schermo, una alla volta
+- Il video non parte mai da solo: dopo il tasto Home o lo standby si torna alla lista canali
+- Un canale entra nei recenti dopo 10 secondi di visione (così lo zapping non li riempie)
+- I numeri dei canali non si mostrano (il telecomando Fire TV non li digita)
+
+## Grafica della TV in diretta (bozza A «righe»)
+
+Categorie (senza la barra delle sezioni: provata e tolta, resta il doppio ◀; non riproporla), canali a riquadri con il programma in primo piano, canale e orario sotto, barra di avanzamento; focus con bordo avorio. In anteprima le categorie spariscono. Colonna categorie compatta: titolo piccolo, righe da 40 dp su una riga sola, numero di canali, cuore e griglia su Preferiti e Tutti, linea dopo «Tutti i canali»; è `ui/components/CategoryRow`, usata da TV, Film e Serie (in Film e Serie icone anche per Da vedere, recenti e Visti). Loghi su avorio ovunque (anche guida e player). Barre del player a fascia in basso, per diretta, Replay, film ed episodi.
+
+## Guida TV e Replay
+
+- Menu su un canale apre la guida; freccia destra la apre dal player e dal canale già in anteprima
+- Guida a griglia (bozza C): in alto il programma a fuoco, sotto 6 canali della categoria con 2 ore e mezza in orizzontale e la linea dell'ora. ▲▼ canale, ◀▶ programma (anche oltre mezzanotte), riavvolgi/avanti un giorno, Indietro o Menu chiudono. Se si sta guardando un canale il video continua in piccolo in alto a destra, con lo stesso player
+- Il focus della griglia è disegnato dall'app (riga e ora in `GuideState`, regole in `data/catalog/GuideGrid`): i tasti arrivano tutti a `GuideScreen`. Le guide complete si chiedono solo per le righe a schermo, una alla volta
+- OK su un programma passato (in archivio) lo rivede; su quello in onda chiede diretta o dall'inizio; su quelli futuri non fa nulla
+- Nel Replay: il primo OK mostra le informazioni, il secondo mette in pausa; play/pausa mette in pausa subito. Sinistra/destra saltano di 1 minuto, Indietro o la fine del programma tornano alla guida
+- Formati provati uno alla volta: HLS, TS, `timeshift.php`; l'ora è nel fuso del server
+- I salti riaprono l'archivio da un altro minuto. **Non** spostarsi dentro lo stream (`seekTo`): in HLS resta in attesa per sempre, in TS il server chiude la connessione
+- In HLS non usare `DefaultHlsExtractorFactory` con `FLAG_DETECT_ACCESS_UNITS`/`NON_IDR`: il video va a scatti
+- La guida del fornitore contiene doppioni sfalsati di pochi minuti: il parser li unisce
+- La guida dei riquadri si chiede appena c'è il catalogo Live, senza aspettare film e serie, e solo per quelli a schermo
