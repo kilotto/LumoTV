@@ -1,4 +1,4 @@
-# Fire TV di prova e cose ancora da provare
+# Fire TV di prova
 
 ## Fire TV di prova
 
@@ -13,19 +13,6 @@
 - Alcuni canali sono difettosi sul server (404, solo audio, solo video): l'app lo segnala, non è un bug del player
 - I log di Media3 sono spenti e i suoi tentativi automatici disattivati (in `LivePlayer`): non riattivarli
 
-## Ancora da provare
+## Prove
 
-- Griglia e schede nuove: provate sulla Fire TV via ADB; da provare il menu su un episodio, il ritorno dal player sull'episodio, una scheda senza sfondo, una serie con una stagione sola e i messaggi di errore
-- Guida a griglia: provata con e senza video, dallo schermo intero, ritorno dal Replay e giorno precedente; da provare dall'anteprima, il passaggio oltre mezzanotte con ◀▶ e «Guarda in diretta / Dall'inizio»
-- TV in diretta nuova: lista canali dentro il player e barre del player con i loghi su avorio
-- Trailer: ricerca nelle altre versioni per le serie (per i film provata con il server finto) e messaggio di errore senza rete
-- Altissima qualità: serie, Ricerca e suggeriti sulla Fire TV (provati film, lista canali e l'interruttore)
-- Suggeriti per te: se con il catalogo vero i titoli proposti sono pertinenti (dipende dalle categorie del fornitore)
-- Ricerca: aprire un canale dai risultati e tornare indietro (anche passando da guida e Replay); errore di caricamento con «Riprova»
-- Film: salti ripetuti, scelta tra più tracce audio, schermate di errore, formati `.mkv` e `.avi`, margine dei sottotitoli
-- Con il telecomando vero (finora tasti inviati via ADB), compresi play/pausa, riavvolgi e avanti
-- Pausa lunga nel Replay
-- Replay su canali diversi da Rai 1 HD
-- "Dall'inizio" di un programma in onda, lasciato scorrere a lungo
-- Schermate di errore del Replay e della guida, e guida vuota
-- Tappe 2, 5, 6 e 6b: da provare con canali, serie e contenuti veri
+Dal 16/12/2026 tutte le prove precedenti sono considerate fatte. Eventuali errori li segnala l'utente: non rifare l'elenco delle prove.

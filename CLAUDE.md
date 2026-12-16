@@ -56,8 +56,8 @@ Live con guida TV, Film, Serie, ricerca, Preferiti, Da vedere (separati), Sugger
 | TV in diretta, anteprima, player Live, Guida TV, Replay | `docs/live.md` |
 | Film, Serie, Trailer, Altissima qualità | `docs/film-serie.md` |
 | Preferiti, Da vedere, Continua a guardare, Suggeriti, Ricerca, Impostazioni | `docs/libreria-ricerca-impostazioni.md` |
-| Fire TV di prova, ADB, trucchi, cose da provare | `docs/fire-tv-e-prove.md` |
-| Tappa 8c (sync), 7b e 7c rimandate | `docs/sync-e-rimandate.md` |
+| Fire TV di prova, ADB, trucchi | `docs/fire-tv-e-prove.md` |
+| Tappa 8b (QR, backlog), 8c (sync), 7b e 7c rimandate | `docs/sync-e-rimandate.md` |
 
 ## Struttura (`app/src/main/java/it/michele/lumo`)
 
@@ -73,8 +73,8 @@ Live con guida TV, Film, Serie, ricerca, Preferiti, Da vedere (separati), Sugger
 
 ## Tappe
 
-0 basi ✅ · 1 login ✅ · 2 Live e player ✅ · 3 Guida TV e Replay ✅ · 3b-3d rifiniture, anteprima, navigazione ✅ · 4 Film ✅ · 5 Serie ✅ · 6 Preferiti/Da vedere/Continua ✅ · 6b Home a righe ✅ · 7 Ricerca ✅ · 8 Suggeriti ✅ · **8b Login con QR** · 8c Sync Fire TV/Apple · 9 APK firmato · dopo: promemoria dalla guida per i programmi futuri.
-Tappe 2, 5, 6, 6b, 7 da provare con contenuti veri (elenco in `docs/fire-tv-e-prove.md`). Rimandate 7b e 7c: non fare finché l'utente non lo chiede.
+0 basi ✅ · 1 login ✅ · 2 Live e player ✅ · 3 Guida TV e Replay ✅ · 3b-3d rifiniture, anteprima, navigazione ✅ · 4 Film ✅ · 5 Serie ✅ · 6 Preferiti/Da vedere/Continua ✅ · 6b Home a righe ✅ · 7 Ricerca ✅ · 8 Suggeriti ✅ · 8b Login con QR (backlog, dettagli in `docs/sync-e-rimandate.md`) · 8c Sync Fire TV/Apple · 9 APK firmato · dopo: promemoria dalla guida per i programmi futuri.
+Tutte le prove sono considerate fatte (16/12/2026): gli errori li segnala l'utente. Rimandate 7b e 7c: non fare finché l'utente non lo chiede.
 
 ## Fire TV di prova (essenziale)
 
