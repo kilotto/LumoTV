@@ -88,6 +88,10 @@ private const val SETTLE_MILLIS = 300L
 @Composable
 fun GuideScreen(
     guide: GuideState,
+    /** Se ci sono, a sinistra una colonna per cambiare categoria (non c'è con il video in piccolo). */
+    categories: List<GuideCategory>,
+    categoryId: String,
+    onCategory: (String) -> Unit,
     onMove: (row: Int, cursor: Long, window: Long) -> Unit,
     loadRow: suspend (Int) -> Unit,
     onReplay: (Programme) -> Unit,
@@ -125,7 +129,26 @@ fun GuideScreen(
     }
     // OK agisce al rilascio, e solo se la pressione è cominciata qui.
     var armed by remember { mutableStateOf(false) }
-    BackHandler { onClose() }
+    // Con il video in piccolo il canale in onda è un indice della categoria: non si cambia da qui.
+    val canChooseCategory = !hasVideo && categories.isNotEmpty()
+    // Il focus sul nome della categoria, sopra la griglia (▲ dalla prima riga), e il suo menu.
+    var onChip by remember { mutableStateOf(false) }
+    var categoryMenu by remember { mutableStateOf(false) }
+    BackHandler {
+        if (onChip) onChip = false else onClose()
+    }
+    if (categoryMenu) {
+        OptionsMenu(
+            "Categoria",
+            categories.map { item -> Option("${item.name}  ·  ${item.count}") { if (item.count > 0) onCategory(item.id) } },
+            onChoose = { it.action() },
+            onClose = {
+                categoryMenu = false
+                onChip = false
+            },
+            initial = categories.indexOfFirst { it.id == categoryId }.coerceAtLeast(0),
+        )
+    }
     choice?.let { programme ->
         OptionsMenu(
             programme.title,
@@ -144,6 +167,10 @@ fun GuideScreen(
     }
 
     fun select() {
+        if (onChip) {
+            categoryMenu = true
+            return
+        }
         when {
             row is GuideRow.Failed -> {
                 onRetry(channel.id)
@@ -164,14 +191,35 @@ fun GuideScreen(
             .onPreviewKeyEvent { event ->
                 val down = event.type == KeyEventType.KeyDown
                 val first = down && event.nativeKeyEvent.repeatCount == 0
+                if (onChip) {
+                    when (event.key) {
+                        Key.DirectionDown -> if (first) onChip = false
+                        Key.DirectionUp, Key.DirectionLeft, Key.DirectionRight, Key.MediaRewind, Key.MediaFastForward -> Unit
+                        Key.DirectionCenter, Key.Enter -> when {
+                            first -> armed = true
+                            !down && armed -> {
+                                armed = false
+                                select()
+                            }
+                        }
+                        Key.Menu -> if (first) onClose()
+                        else -> return@onPreviewKeyEvent false
+                    }
+                    return@onPreviewKeyEvent true
+                }
                 when (event.key) {
-                    Key.DirectionUp -> if (down && guide.row > 0) onMove(guide.row - 1, guide.cursor, window)
+                    Key.DirectionUp -> when {
+                        down && guide.row > 0 -> onMove(guide.row - 1, guide.cursor, window)
+                        // In cima alla lista (un solo tocco, non tenendo premuto): le categorie.
+                        first && canChooseCategory -> onChip = true
+                    }
                     Key.DirectionDown -> if (down && guide.row < guide.channels.lastIndex) {
                         onMove(guide.row + 1, guide.cursor, window)
                     }
-                    Key.DirectionLeft, Key.DirectionRight -> if (down && focused != null) {
+                    Key.DirectionLeft, Key.DirectionRight -> if (down) {
                         val step = if (event.key == Key.DirectionLeft) -1 else 1
-                        GuideGrid.step(programmes, focused, step)?.let(::move)
+                        val next = focused?.let { GuideGrid.step(programmes, it, step) }
+                        if (next != null) move(next)
                     }
                     Key.MediaRewind, Key.MediaFastForward -> if (first && programmes.isNotEmpty()) {
                         val step = if (event.key == Key.MediaRewind) -1 else 1
@@ -200,6 +248,11 @@ fun GuideScreen(
                 .height(GuideLayout.videoHeight)
                 .padding(end = if (hasVideo) GuideLayout.videoWidth + 24.dp else 0.dp),
         )
+        if (!hasVideo) {
+            categories.firstOrNull { it.id == categoryId }?.let {
+                CategoryChip(it, onChip, Modifier.align(Alignment.TopEnd))
+            }
+        }
         BoxWithConstraints(
             Modifier.fillMaxWidth().fillMaxHeight().padding(top = GuideLayout.videoHeight + 12.dp),
         ) {
@@ -212,8 +265,9 @@ fun GuideScreen(
                 GridRow(
                     channel = item,
                     row = guide.rows[item.id],
-                    focused = if (item.id == channel.id) focused else null,
-                    current = item.id == channel.id,
+                    // Con il focus sulle categorie la griglia non ne mostra uno.
+                    focused = if (item.id == channel.id && !onChip) focused else null,
+                    current = item.id == channel.id && !onChip,
                     window = window,
                     now = now,
                     timeWidth = timeWidth,
@@ -230,6 +284,28 @@ fun GuideScreen(
                 )
             }
         }
+    }
+}
+
+/** Una categoria nella colonna a sinistra della guida. */
+data class GuideCategory(val id: String, val name: String, val count: Int)
+
+/** Il nome della categoria in uso, in alto a destra; con il focus (▲ dalla prima riga) OK apre il menu. */
+@Composable
+private fun CategoryChip(category: GuideCategory, focused: Boolean, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier
+            .background(if (focused) SelectedOnPanel else colors.surface, shape)
+            .then(if (focused) Modifier.border(3.dp, colors.primary, shape) else Modifier)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(category.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("${category.count}", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+        Text("▾", style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -376,12 +452,8 @@ private fun Details(channel: Channel, row: GuideRow?, programme: Programme?, now
         val replayable = programme != null && Guide.canReplay(channel, programme, now)
         Text(
             when {
-                row is GuideRow.Failed -> "OK: riprova"
-                row == null -> ""
-                programme == null -> "OK: guarda in diretta"
-                programme.isNow(now) && replayable -> "OK: diretta o dall'inizio"
-                programme.isNow(now) -> "OK: guarda in diretta"
-                replayable -> "OK: rivedi"
+                row == null || row is GuideRow.Failed || programme == null -> ""
+                programme.isNow(now) || replayable -> ""
                 programme.start > now -> "Non ancora in onda"
                 else -> "Non disponibile in Replay"
             },

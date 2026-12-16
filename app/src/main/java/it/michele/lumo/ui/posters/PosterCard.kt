@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Path
 import it.michele.lumo.data.library.SavedList
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
@@ -120,7 +121,12 @@ fun PosterTile(
                     Box(Modifier.fillMaxSize().background(colors.surface).background(Color(0x33FFFFFF)))
                     AsyncImage(image, null, Modifier.fillMaxSize().padding(12.dp), contentScale = ContentScale.Fit)
                 } else if (image != null) {
-                    AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    // I titoli visti si attenuano; segni e icone sopra restano pieni.
+                    AsyncImage(
+                        image, null,
+                        Modifier.fillMaxSize().alpha(if (progress?.finished == true) WATCHED_ALPHA else 1f),
+                        contentScale = ContentScale.Crop,
+                    )
                 }
                 PosterOverlays(quality, rating, mark, progress)
             }
@@ -143,6 +149,8 @@ fun PosterTile(
         }
     }
 }
+
+private const val WATCHED_ALPHA = 0.65f
 
 /** Qualità, segno, voto e avanzamento sopra l'immagine di un riquadro. */
 @Composable

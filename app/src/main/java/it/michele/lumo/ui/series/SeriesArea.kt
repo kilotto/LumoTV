@@ -106,6 +106,7 @@ fun SeriesArea(
                 "Carico le serie…",
                 "Nessuna serie disponibile",
                 "Ancora nessuna serie completata. Ci finisce quando ne hai visti tutti gli episodi.",
+                showCategory = false,
             ),
             categoryId = state.categoryId,
             lastId = state.lastSeriesId,

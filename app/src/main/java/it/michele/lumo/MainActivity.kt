@@ -38,6 +38,8 @@ import it.michele.lumo.ui.movies.MoviesArea
 import it.michele.lumo.ui.movies.MoviesViewModel
 import it.michele.lumo.ui.series.SeriesArea
 import it.michele.lumo.ui.series.SeriesViewModel
+import it.michele.lumo.data.catalog.LiveCatalog
+import it.michele.lumo.ui.guide.GuideCategory
 import it.michele.lumo.ui.guide.GuideScreen
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -402,6 +404,21 @@ class MainActivity : ComponentActivity() {
                         liveViewModel.watchGuideChannel()
                     },
                     onRetry = liveViewModel::retryGuideRow,
+                    categories = live.catalog?.let { catalog ->
+                        catalog.categories.map { category ->
+                            GuideCategory(
+                                category.id,
+                                category.name,
+                                if (category.id == LiveCatalog.FAVORITES_ID) {
+                                    live.favorites.count { catalog.channel(it) != null }
+                                } else {
+                                    catalog.channels(category.id).size
+                                },
+                            )
+                        }
+                    }.orEmpty(),
+                    categoryId = live.categoryId,
+                    onCategory = liveViewModel::selectGuideCategory,
                     onClose = {
                         liveViewModel.closeGuide()
                         // Sopra il video si chiude e basta.

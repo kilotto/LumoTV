@@ -274,7 +274,7 @@ fun <T : Title> PosterBrowser(
                 item = shown,
                 quality = shown?.let(qualityOf),
                 progress = shown?.let(progressOf),
-                category = categories.getOrNull(categoryIndex)?.name.orEmpty(),
+                category = categories.getOrNull(categoryIndex)?.name.orEmpty().takeIf { texts.showCategory }.orEmpty(),
                 count = texts.count(movies.size),
                 modifier = Modifier.padding(horizontal = 12.dp),
             )
@@ -395,7 +395,7 @@ private fun FocusedTitle(
                 }
             }
         }
-        Text("$category  ·  $count", style = MaterialTheme.typography.labelLarge, color = muted, maxLines = 1)
+        Text(if (category.isEmpty()) count else "$category  ·  $count", style = MaterialTheme.typography.labelLarge, color = muted, maxLines = 1)
     }
 }
 
@@ -411,6 +411,8 @@ data class BrowserTexts(
     val loading: String,
     val empty: String,
     val nothingWatched: String,
+    /** In alto a destra, la categoria accanto al conteggio: nelle Serie è già nel pannello a sinistra. */
+    val showCategory: Boolean = true,
 )
 
 @Composable

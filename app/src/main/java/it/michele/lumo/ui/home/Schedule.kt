@@ -89,7 +89,14 @@ fun SectionRail(
     ) {
         Image(painterResource(R.drawable.ic_mark), contentDescription = "Lumo", Modifier.padding(bottom = 16.dp).size(32.dp))
         Section.entries.forEach { section ->
-            if (section == Section.SETTINGS) Spacer(Modifier.weight(1f))
+            if (section == Section.SETTINGS) {
+                Spacer(Modifier.weight(1f))
+                // Separa le Impostazioni dalle azioni sopra; non prende il focus.
+                Box(
+                    Modifier.fillMaxWidth(0.6f).height(1.dp)
+                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)),
+                )
+            }
             RailItem(
                 section.railIcon, section.railLabel, section.title,
                 onClick = { onOpen(section) },

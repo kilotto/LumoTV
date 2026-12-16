@@ -27,6 +27,7 @@ Categorie (senza la barra delle sezioni: provata e tolta, resta il doppio ◀; n
 
 - Menu su un canale apre la guida; freccia destra la apre dal player e dal canale già in anteprima
 - Guida a griglia (bozza C): in alto il programma a fuoco, sotto 6 canali della categoria con 2 ore e mezza in orizzontale e la linea dell'ora. ▲▼ canale, ◀▶ programma (anche oltre mezzanotte), riavvolgi/avanti un giorno, Indietro o Menu chiudono. Se si sta guardando un canale il video continua in piccolo in alto a destra, con lo stesso player
+- Categoria nella guida: in alto a destra un chip con nome e conteggio (solo quando la guida si apre senza video in piccolo; con il video il canale in onda è un indice della categoria). ▲ dalla prima riga porta il focus sul chip, OK apre il menu «Categoria» (`OptionsMenu`, scorre), ▼ o Indietro tornano alla griglia. Bozze in `docs/mockup/` (scelta la B; la colonna a sinistra è stata provata e tolta)
 - Il focus della griglia è disegnato dall'app (riga e ora in `GuideState`, regole in `data/catalog/GuideGrid`): i tasti arrivano tutti a `GuideScreen`. Le guide complete si chiedono solo per le righe a schermo, una alla volta
 - OK su un programma passato (in archivio) lo rivede; su quello in onda chiede diretta o dall'inizio; su quelli futuri non fa nulla
 - Nel Replay: il primo OK mostra le informazioni, il secondo mette in pausa; play/pausa mette in pausa subito. Sinistra/destra saltano di 1 minuto, Indietro o la fine del programma tornano alla guida
