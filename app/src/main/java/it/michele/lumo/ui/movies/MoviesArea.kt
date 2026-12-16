@@ -43,6 +43,10 @@ fun MoviesArea(
                 id = "${playing.movie.id}",
                 isEpisode = false,
                 title = MovieTitles.split(playing.movie.name).first,
+                facts = listOfNotNull(
+                    MovieTitles.split(playing.movie.name).second,
+                    state.qualities[playing.movie.id] ?: state.catalog?.quality(playing.movie),
+                ).joinToString("  ·  ").ifEmpty { null },
                 address = movieUrl(credentials, playing.movie.id, playing.extension),
                 startMillis = playing.startMillis,
                 durationMillis = playing.durationMillis,

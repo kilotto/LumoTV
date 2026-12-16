@@ -4,7 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -14,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
@@ -23,6 +26,7 @@ import it.michele.lumo.data.xtream.Channel
 import it.michele.lumo.data.xtream.Programme
 import it.michele.lumo.ui.components.ProgressLine
 import it.michele.lumo.ui.components.clockTime
+import it.michele.lumo.ui.theme.ProgressTrack
 
 /** Fascia in basso sopra il video, sfumata verso l'alto. */
 @Composable
@@ -39,7 +43,7 @@ fun InfoPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
 }
 
 @Composable
-private fun Label(text: String) {
+internal fun Label(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.labelSmall,
@@ -48,6 +52,25 @@ private fun Label(text: String) {
             .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(4.dp))
             .padding(horizontal = 8.dp, vertical = 3.dp),
     )
+}
+
+/** Titolo della fascia: sempre per intero, in grassetto. */
+@Composable
+internal fun BandTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
+}
+
+/** Riga di avanzamento: [start], barra, [end] e, se c'è, un testo smorzato. */
+@Composable
+internal fun BandProgress(fraction: Float, start: String, end: String, trailing: String? = null) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(start, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        ProgressLine(fraction, Modifier.weight(1f))
+        Text(end, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        if (trailing != null) {
+            Text(trailing, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 /** Canale, programma in onda e successivo della diretta. [programmes] è null finché si caricano. */
@@ -65,8 +88,8 @@ fun LiveInfo(
     val next = programmes?.let { Guide.next(it, now) }
     InfoPanel(modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            ChannelLogo(channel, width = 112.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            ChannelLogo(channel, width = 128.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Canale, caratteristiche e ora stanno su una riga: sotto, il titolo ha tutta la larghezza.
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -85,42 +108,42 @@ fun LiveInfo(
                     )
                     if (channel.hasArchive) Label("Replay")
                     streamInfo.split("·").map { it.trim() }.filter { it.isNotEmpty() }.forEach { Label(it) }
-                    Text(clockTime(now), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 8.dp))
+                    Text(
+                        clockTime(now),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
                 }
-                Text(
-                    current?.title ?: if (programmes == null) channel.name else "Guida non disponibile",
-                    style = MaterialTheme.typography.headlineSmall,
-                )
+                BandTitle(current?.title ?: if (programmes == null) channel.name else "Guida non disponibile")
                 if (current != null) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("${clockTime(current.start)}–${clockTime(current.stop)}", style = MaterialTheme.typography.labelLarge)
-                        ProgressLine((now - current.start).toFloat() / current.durationSeconds, Modifier.width(240.dp))
-                        Text(
-                            "restano ${(current.stop - now + 59) / 60} min",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = muted,
-                        )
-                    }
+                    BandProgress(
+                        (now - current.start).toFloat() / current.durationSeconds,
+                        clockTime(current.start),
+                        clockTime(current.stop),
+                        "restano ${(current.stop - now + 59) / 60} min",
+                    )
                     if (current.description.isNotEmpty()) {
                         Text(
                             current.description,
                             style = MaterialTheme.typography.bodySmall,
-                            maxLines = 3,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
                 if (next != null) {
-                    Text(
-                        "Dopo, ${clockTime(next.start)}  ${next.title}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = muted,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(1.dp).background(ProgressTrack))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Dopo ${clockTime(next.start)}", style = MaterialTheme.typography.labelLarge, color = muted, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            next.title,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
