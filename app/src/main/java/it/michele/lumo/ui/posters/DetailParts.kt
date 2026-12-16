@@ -32,6 +32,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import it.michele.lumo.R
+import it.michele.lumo.ui.components.IconAction
 import it.michele.lumo.ui.components.LumoButton
 import it.michele.lumo.data.library.SavedList
 import it.michele.lumo.data.library.WatchProgress
@@ -80,17 +81,16 @@ fun Credit(label: String, value: String) {
 }
 
 @Composable
-fun FavoriteButton(favorite: Boolean, onClick: () -> Unit) {
-    LumoButton(
-        if (favorite) "Preferito" else "Preferiti",
-        onClick,
-        icon = if (favorite) R.drawable.ic_heart else R.drawable.ic_heart_outline,
-    )
+fun FavoriteButton(favorite: Boolean, compact: Boolean = false, onClick: () -> Unit) {
+    val text = if (favorite) "Preferito" else "Preferiti"
+    val icon = if (favorite) R.drawable.ic_heart else R.drawable.ic_heart_outline
+    if (compact) IconAction(icon, text, onClick) else LumoButton(text, onClick, icon = icon)
 }
 
 @Composable
-fun WatchlistButton(inWatchlist: Boolean, onClick: () -> Unit) {
-    LumoButton("Da vedere", onClick, icon = if (inWatchlist) R.drawable.ic_check else R.drawable.ic_bookmark)
+fun WatchlistButton(inWatchlist: Boolean, compact: Boolean = false, onClick: () -> Unit) {
+    val icon = if (inWatchlist) R.drawable.ic_check else R.drawable.ic_bookmark
+    if (compact) IconAction(icon, "Da vedere", onClick) else LumoButton("Da vedere", onClick, icon = icon)
 }
 
 /** Riga di locandine che scorre in orizzontale. [focusId] è il titolo su cui rimettere il focus. */

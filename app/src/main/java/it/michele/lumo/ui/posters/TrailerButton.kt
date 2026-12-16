@@ -40,12 +40,18 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.tv.material3.Text
 import it.michele.lumo.R
+import it.michele.lumo.ui.components.IconAction
 import it.michele.lumo.ui.components.LumoButton
 
+/** [compact]: solo l'icona, come le altre azioni secondarie della scheda serie. */
 @Composable
-fun TrailerButton(videoId: String) {
+fun TrailerButton(videoId: String, compact: Boolean = false) {
     var open by remember { mutableStateOf(false) }
-    LumoButton("Trailer", { open = true }, icon = R.drawable.ic_movie)
+    if (compact) {
+        IconAction(R.drawable.ic_movie, "Trailer", { open = true })
+    } else {
+        LumoButton("Trailer", { open = true }, icon = R.drawable.ic_movie)
+    }
     if (open) TrailerPlayer(videoId, onClose = { open = false })
 }
 

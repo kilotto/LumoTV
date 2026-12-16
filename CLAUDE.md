@@ -163,8 +163,8 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 - TV in diretta (`ui/live/`, bozza A «righe»): categorie (senza la barra delle sezioni: provata e tolta, resta il doppio ◀; non riproporla), canali a riquadri con il programma in primo piano, canale e orario sotto, barra di avanzamento; focus con bordo avorio. In anteprima le categorie spariscono. Colonna categorie compatta (scelta A): titolo piccolo, righe da 40 dp su una riga sola, numero di canali, cuore e griglia su Preferiti e Tutti, linea dopo «Tutti i canali»; è `ui/components/CategoryRow`, usata da TV, Film e Serie (in Film e Serie icone anche per Da vedere, recenti e Visti). Impostazioni invariate. Loghi su avorio ovunque (anche guida e player)
 - Guida TV a griglia fatta (vedi «Guida TV e Replay»). Il resto della grafica si fa con conferma dell'utente a ogni passo
 - Schermate rimanenti: il 14/12/2026 approvate tutte le varianti A dei mockup (https://claude.ai/artifact/CtQGbaroY8VWrd4wiQrrHL), da realizzare a tappe: prima griglia e schede di Film e Serie, poi le barre dei player, poi Ricerca, Impostazioni, Accesso, menu ed errori
-  - Griglia: in testa il titolo a fuoco (anno, voto, qualità, punto raggiunto; niente trama, per non interrogare il server a ogni spostamento), 5 colonne
-  - Scheda film «prima serata»: sfondo a tutto schermo senza locandina, pulsanti in riga, altre versioni e simili sotto. Scheda serie: stagioni a pillole, episodi a riquadri orizzontali
+  - Griglia: in testa il titolo a fuoco (anno, voto, qualità, punto raggiunto; niente trama, per non interrogare il server a ogni spostamento), 5 colonne. Il titolo c'è solo con il focus sulle locandine: sulle categorie la testata resta vuota
+  - Scheda film «prima serata»: sfondo a tutto schermo senza locandina, pulsanti in riga, altre versioni e simili sotto. Scheda serie: stagioni a schede, episodi a riquadri orizzontali
   - Barre del player a fascia in basso, per diretta, Replay, film ed episodi
   - Griglia e schede fatte il 15/12/2026. Senza immagine di sfondo la scheda mette la locandina a destra, sfumata
   - Scheda serie: in verticale si scorre solo per ciò che non si vede (`OnlyIfHidden`), perché lo scorrimento automatico della TV toglieva il titolo; non rimetterlo
@@ -216,7 +216,7 @@ Prima di iniziare ogni tappa si chiede conferma all'utente.
 ## Serie
 
 - Griglia, versioni, simili e player come nei Film; prime categorie «Aggiunte di recente» (per ultimo aggiornamento) e «Tutte le serie»
-- Scheda: un solo pulsante che cambia scritta (Guarda, Riprendi, Prossimo, Rivedi), stagioni a pillole (il focus le seleziona, entrando si va su quella a schermo), episodi a riquadri in una riga con sotto titolo intero e trama di quello a fuoco
+- Scheda: un solo pulsante che cambia scritta (Guarda, Riprendi, Prossimo, Rivedi), stagioni a schede sottolineate, sotto una linea (il focus le seleziona, entrando si va su quella a schermo). Accanto al pulsante principale le altre azioni (Dall'inizio, Trailer, Preferiti, Da vedere) sono tondi con la sola icona, il nome compare con il focus (`ui/components/IconAction`; scelta la variante D dei mockup), episodi a riquadri in una riga con sotto titolo intero e trama di quello a fuoco
 - Menu su un episodio: Riproduci dall'inizio, visto/non visto, visti fino a qui
 - A fine episodio avviso di 10 secondi e poi parte il successivo, anche della stagione dopo; OK parte subito, Indietro torna alla scheda. Nei film si torna subito alla scheda
 - Da fare in Tappa 6 se serve: etichette «Completata» e «Nuovi episodi» (non richieste)

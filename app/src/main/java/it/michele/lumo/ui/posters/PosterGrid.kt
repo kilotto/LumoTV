@@ -268,7 +268,8 @@ fun <T : Title> PosterBrowser(
             }
         }
         Column(Modifier.weight(1f).fillMaxHeight().padding(start = 16.dp, top = 24.dp, end = 32.dp)) {
-            val shown = movies.getOrNull(target) ?: movies.firstOrNull()
+            // Il titolo c'è solo con il focus sulle locandine: sulle categorie non se ne è scelta nessuna.
+            val shown = if (inGrid) movies.getOrNull(target) ?: movies.firstOrNull() else null
             FocusedTitle(
                 item = shown,
                 quality = shown?.let(qualityOf),
