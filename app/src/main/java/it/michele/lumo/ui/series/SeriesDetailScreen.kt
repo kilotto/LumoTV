@@ -1,6 +1,12 @@
 package it.michele.lumo.ui.series
 
 import androidx.activity.compose.BackHandler
+import it.michele.lumo.ui.theme.ProgressTrack
+import it.michele.lumo.ui.components.IconAction
+import androidx.tv.material3.LocalContentColor
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -61,7 +67,6 @@ import it.michele.lumo.ui.components.Option
 import it.michele.lumo.ui.components.OptionsMenu
 import it.michele.lumo.ui.components.ProgressLine
 import it.michele.lumo.R
-import it.michele.lumo.ui.theme.SelectedOnPanel
 import it.michele.lumo.ui.posters.FavoriteButton
 import it.michele.lumo.ui.posters.WatchlistButton
 import androidx.compose.foundation.BorderStroke
@@ -192,18 +197,25 @@ fun SeriesDetailScreen(
             }
             item(key = "seasons") {
                 CompositionLocalProvider(LocalBringIntoViewSpec provides horizontal) {
+                // La linea separa le azioni sulla serie dalla scelta degli episodi.
+                if (seasons.isNotEmpty()) {
+                    Box(
+                        Modifier.padding(start = 48.dp, end = 48.dp, top = 12.dp).fillMaxWidth().height(1.dp)
+                            .background(ProgressTrack),
+                    )
+                }
                 if (seasons.size > 1) {
                     val selected = seasons.indexOf(season).coerceAtLeast(0)
                     LazyRow(
                         state = rememberLazyListState((selected - 2).coerceAtLeast(0)),
                         // Entrando nella riga si va sulla stagione a schermo, non su quella più vicina.
-                        modifier = showTop.fillMaxWidth().padding(top = 12.dp).focusRestorer(seasonFocus).focusGroup(),
-                        contentPadding = PaddingValues(horizontal = 48.dp, vertical = 4.dp),
+                        modifier = showTop.fillMaxWidth().padding(top = 6.dp).focusRestorer(seasonFocus).focusGroup(),
+                        contentPadding = PaddingValues(horizontal = 48.dp, vertical = 3.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(seasons, key = { it }) { number ->
                             val inSeason = info?.episodes.orEmpty().filter { it.season == number }
-                            SeasonPill(
+                            SeasonTab(
                                 "Stagione $number" + if (inSeason.all { progress[it.id]?.finished == true }) "  ✓" else "",
                                 selected = number == season,
                                 onClick = { onSeason(number) },
@@ -424,11 +436,11 @@ private fun Header(
                 icon = R.drawable.ic_play.takeIf { resume != null },
             )
             if (resume?.kind == Resume.Kind.CONTINUE) {
-                LumoButton("Dall'inizio", { onPlay(resume.episode, true, false) }, icon = R.drawable.ic_replay)
+                IconAction(R.drawable.ic_replay, "Dall'inizio", { onPlay(resume.episode, true, false) })
             }
-            info?.trailer?.let { TrailerButton(it) }
-            FavoriteButton(actions.isFavorite(saved)) { actions.toggleFavorite(saved) }
-            WatchlistButton(actions.inWatchlist(saved)) { actions.toggleWatchlist(saved) }
+            info?.trailer?.let { TrailerButton(it, compact = true) }
+            FavoriteButton(actions.isFavorite(saved), compact = true) { actions.toggleFavorite(saved) }
+            WatchlistButton(actions.inWatchlist(saved), compact = true) { actions.toggleWatchlist(saved) }
         }
     }
 }
@@ -443,24 +455,39 @@ private fun resumeLabel(resume: Resume): String {
     }
 }
 
-/** La stagione a schermo resta evidenziata; con il focus diventa avorio. */
+/** Stagioni come schede: quella a schermo è sottolineata; con il focus diventa avorio. */
 @Composable
-private fun SeasonPill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun SeasonTab(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
         modifier = modifier.height(32.dp),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) SelectedOnPanel else colors.surface,
-            contentColor = colors.onSurface,
+            containerColor = Color.Transparent,
+            contentColor = if (selected) colors.onSurface else colors.onSurfaceVariant,
             focusedContainerColor = colors.primary,
             focusedContentColor = colors.onPrimary,
         ),
     ) {
-        Box(Modifier.fillMaxHeight().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-            Text(text, style = MaterialTheme.typography.labelLarge)
+        Column(
+            Modifier.fillMaxHeight().width(IntrinsicSize.Max).padding(horizontal = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Text(
+                    text,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+            Box(
+                Modifier.padding(bottom = 3.dp).fillMaxWidth().height(3.dp)
+                    .background(if (selected) LocalContentColor.current else Color.Transparent, RoundedCornerShape(2.dp)),
+            )
         }
     }
 }
