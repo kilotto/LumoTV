@@ -18,7 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,7 +41,10 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import it.michele.lumo.data.catalog.CatalogSearch
+import it.michele.lumo.data.xtream.Programme
 import it.michele.lumo.data.xtream.XtreamError
+import it.michele.lumo.ui.components.rememberNow
+import it.michele.lumo.ui.home.NowCard
 import it.michele.lumo.ui.components.LumoButton
 import it.michele.lumo.ui.components.OptionsMenu
 import it.michele.lumo.ui.home.CardRow
@@ -63,6 +67,8 @@ fun SearchScreen(
     error: XtreamError?,
     spot: MutableState<HomeSpot?>,
     column: LazyListState,
+    epg: Map<Int, List<Programme>>,
+    loadEpg: suspend (Int) -> Unit,
     onQuery: (String) -> Unit,
     onRetry: () -> Unit,
     onBack: () -> Unit,
@@ -77,6 +83,8 @@ fun SearchScreen(
     // Con risultati nuovi le righe ripartono dall'inizio.
     val rowStates = remember(answered) { mutableMapOf<String, LazyListState>() }
     val scope = rememberCoroutineScope()
+    val now = rememberNow()
+    var activeRow by remember { mutableStateOf<String?>(null) }
 
     fun type(text: String) {
         spot.value = null
@@ -119,7 +127,7 @@ fun SearchScreen(
             Column(
                 Modifier.fillMaxHeight().background(RowPanel)
                     .padding(start = 32.dp, top = 24.dp, bottom = 24.dp, end = 20.dp)
-                    .onFocusChanged { if (it.hasFocus) inResults = false },
+                    .onFocusChanged { if (it.hasFocus) { inResults = false; activeRow = null } },
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text("Cerca", style = MaterialTheme.typography.headlineSmall)
@@ -176,40 +184,65 @@ fun SearchScreen(
                     modifier = Modifier.fillMaxSize().onFocusChanged { if (it.hasFocus) inResults = true },
                     contentPadding = PaddingValues(bottom = 24.dp),
                 ) {
-                    items(rows, key = { it.id }) { row ->
+                    itemsIndexed(rows, key = { _, row -> row.id }) { rowIndex, row ->
                         val state = rowStates.getOrPut(row.id) {
                             val first = start?.takeIf { it.row == row.id }
                                 ?.let { wanted -> row.cards.indexOfFirst { it.key == wanted.key } } ?: 0
                             LazyListState(first.coerceAtLeast(0))
                         }
+                        val bright = activeRow == row.id || (activeRow == null && rowIndex == 0)
+                        val edge: (Int, HomeCard) -> Modifier = { index, card ->
+                            val wanted = start == HomeSpot(row.id, card.key)
+                            (if (wanted) Modifier.focusRequester(cardFocus) else Modifier)
+                                // Dal primo riquadro, a sinistra si torna al tasto di prima.
+                                .then(if (index == 0) Modifier.focusProperties { left = keyFocus } else Modifier)
+                        }
+                        val open: (HomeCard) -> Unit = { card ->
+                            spot.value = HomeSpot(row.id, card.key)
+                            card.onClick()
+                        }
                         Column(
-                            Modifier.padding(start = 12.dp, end = 16.dp, bottom = 12.dp)
-                                .fillMaxWidth()
-                                .background(RowPanel, RoundedCornerShape(12.dp))
-                                .padding(top = 12.dp, bottom = 4.dp),
+                            Modifier.padding(bottom = 8.dp).fillMaxWidth()
+                                .onFocusChanged { if (it.hasFocus) activeRow = row.id },
                         ) {
                             Text(
                                 row.title,
                                 style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                            )
-                            CardRow(
-                                row = row,
-                                state = state,
-                                horizontalPadding = 16.dp,
-                                posterWidth = 104.dp,
-                                onClick = { card ->
-                                    spot.value = HomeSpot(row.id, card.key)
-                                    card.onClick()
+                                color = if (bright) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
                                 },
-                                onMenu = { menu = it },
-                                cardModifier = { index, card ->
-                                    val wanted = start == HomeSpot(row.id, card.key)
-                                    (if (wanted) Modifier.focusRequester(cardFocus) else Modifier)
-                                        // Dal primo riquadro, a sinistra si torna al tasto di prima.
-                                        .then(if (index == 0) Modifier.focusProperties { left = keyFocus } else Modifier)
-                                },
+                                modifier = Modifier.padding(horizontal = 24.dp),
                             )
+                            if (row.wide) {
+                                LazyRow(
+                                    state = state,
+                                    modifier = Modifier.fillMaxWidth().focusGroup(),
+                                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    itemsIndexed(row.cards, key = { _, card -> card.key }) { index, card ->
+                                        NowCard(
+                                            card, now, epg, loadEpg,
+                                            onClick = { open(card) },
+                                            onMenu = { menu = card },
+                                            modifier = edge(index, card),
+                                            width = 200.dp, height = 142.dp, logoHeight = 76.dp,
+                                        )
+                                    }
+                                }
+                            } else {
+                                CardRow(
+                                    row = row,
+                                    state = state,
+                                    horizontalPadding = 24.dp,
+                                    posterWidth = 88.dp,
+                                    onClick = open,
+                                    onMenu = { menu = it },
+                                    cardModifier = edge,
+                                )
+                            }
                         }
                     }
                 }

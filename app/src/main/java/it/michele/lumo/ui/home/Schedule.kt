@@ -248,30 +248,43 @@ fun NowRow(
     cardModifier: (HomeCard) -> Modifier,
 ) {
     ScheduleLazyRow(row, state) { card ->
-        val programme = onAir(card, now, epg, loadEpg)
-        ScheduleCard(
-            { onClick(card) }, { onMenu(card) },
-            cardModifier(card).onMenuKey { onMenu(card) },
-            width = 260.dp, height = 180.dp,
-        ) {
-            Column {
-                Logo(card, Modifier.padding(start = 6.dp, top = 6.dp, end = 6.dp).fillMaxWidth().height(112.dp), 12.dp)
-                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(
-                        programme?.title ?: card.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        programme?.let { "${card.title}   ${clockTime(it.start)} – ${clockTime(it.stop)}" } ?: "",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (programme != null) ProgressLine(passed(programme, now), Modifier.fillMaxWidth())
-                }
+        NowCard(card, now, epg, loadEpg, { onClick(card) }, { onMenu(card) }, cardModifier(card))
+    }
+}
+
+/** Il riquadro di un canale con programma, orario e avanzamento; lo usano anche i risultati della Ricerca. */
+@Composable
+fun NowCard(
+    card: HomeCard,
+    now: Long,
+    epg: Map<Int, List<Programme>>,
+    loadEpg: suspend (Int) -> Unit,
+    onClick: () -> Unit,
+    onMenu: () -> Unit,
+    modifier: Modifier = Modifier,
+    width: Dp = 260.dp,
+    height: Dp = 180.dp,
+    logoHeight: Dp = 112.dp,
+) {
+    val programme = onAir(card, now, epg, loadEpg)
+    ScheduleCard(onClick, onMenu, modifier.onMenuKey(onMenu), width = width, height = height) {
+        Column {
+            Logo(card, Modifier.padding(start = 6.dp, top = 6.dp, end = 6.dp).fillMaxWidth().height(logoHeight), 12.dp)
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    programme?.title ?: card.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    programme?.let { "${card.title}   ${clockTime(it.start)} – ${clockTime(it.stop)}" } ?: "",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (programme != null) ProgressLine(passed(programme, now), Modifier.fillMaxWidth())
             }
         }
     }
