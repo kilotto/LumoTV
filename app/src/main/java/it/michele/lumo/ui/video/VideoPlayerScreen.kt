@@ -40,6 +40,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -58,6 +59,7 @@ import it.michele.lumo.player.TrackOption
 import it.michele.lumo.ui.components.LumoButton
 import it.michele.lumo.ui.components.ProgressLine
 import it.michele.lumo.ui.components.TvRow
+import it.michele.lumo.ui.live.BandTitle
 import it.michele.lumo.ui.live.InfoPanel
 import it.michele.lumo.ui.posters.timecode
 import kotlinx.coroutines.delay
@@ -70,6 +72,8 @@ data class PlayingVideo(
     val title: String,
     /** Per gli episodi "S1 E3 · Titolo". */
     val subtitle: String? = null,
+    /** "2024  ·  4K": anno e qualità, se si conoscono. */
+    val facts: String? = null,
     val address: String,
     val startMillis: Long,
     val durationMillis: Long,
@@ -284,15 +288,37 @@ fun VideoPlayerScreen(
         if (infoShown) {
             val shown = seekTarget ?: position
             InfoPanel(Modifier.align(Alignment.BottomStart)) {
-                Text(video.title, style = MaterialTheme.typography.headlineSmall)
-                video.subtitle?.let { Text(it) }
-                ProgressLine(if (duration > 0) shown.toFloat() / duration else 0f, Modifier.fillMaxWidth())
+                BandTitle(video.title)
+                val audio = tracks.audio.firstOrNull { it.selected }?.label
+                val facts = listOfNotNull(video.subtitle, video.facts, audio).joinToString("  ·  ")
+                if (facts.isNotEmpty()) {
+                    Text(facts, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                ProgressLine(
+                    if (duration > 0) shown.toFloat() / duration else 0f,
+                    Modifier.fillMaxWidth().padding(top = 4.dp),
+                    thickness = 6.dp,
+                )
                 val status = when {
                     seekTarget != null -> "Vado a "
                     paused -> "In pausa  "
                     else -> ""
                 }
-                Text(status + timecode(shown) + if (duration > 0) " / ${timecode(duration)}" else "")
+                Row(Modifier.fillMaxWidth()) {
+                    Text(
+                        status + timecode(shown),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (duration > 0) {
+                        Text(
+                            "−" + timecode((duration - shown).coerceAtLeast(0)),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         }
         if (panelOpen) {

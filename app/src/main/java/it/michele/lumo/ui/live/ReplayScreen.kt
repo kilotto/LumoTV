@@ -202,32 +202,38 @@ fun ReplayScreen(
             val shown = seekTarget ?: position
             InfoPanel(Modifier.align(Alignment.BottomStart)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    ChannelLogo(replay.channel, width = 112.dp)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            "${replay.channel.name}  ·  Replay delle ${clockTime(programme.start)}",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            programme.title,
-                            style = MaterialTheme.typography.headlineSmall,
-                        )
-                        if (programme.description.isNotEmpty()) {
+                    ChannelLogo(replay.channel, width = 128.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                programme.description,
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
+                                "${replay.channel.name}  ·  ${clockTime(programme.start)}–${clockTime(programme.stop)}",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
                             )
+                            Label("Replay")
                         }
-                        ProgressLine(shown.toFloat() / request.durationMillis, Modifier.fillMaxWidth())
+                        BandTitle(programme.title)
                         val status = when {
                             seekTarget != null -> "Vado a "
                             paused -> "In pausa  "
                             else -> ""
                         }
-                        Text("$status${duration(shown)} / ${duration(request.durationMillis)}")
+                        val left = ((request.durationMillis - shown) / 60_000).coerceAtLeast(0)
+                        BandProgress(
+                            shown.toFloat() / request.durationMillis,
+                            status + duration(shown),
+                            duration(request.durationMillis),
+                            "restano $left min",
+                        )
+                        if (programme.description.isNotEmpty()) {
+                            Text(
+                                programme.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
