@@ -127,7 +127,7 @@ fun homeRows(
             is Continuing.Film -> movies?.title(entry.movieId)?.let { movie ->
                 cards.movie(movie).copy(
                     key = entry.key,
-                    subtitle = "Film",
+                    subtitle = listOfNotNull("Film", MovieTitles.split(movie.name).second).joinToString(" · "),
                     progress = progress,
                     onClick = { open.resumeMovie(movie) },
                     // Segnarlo come visto lo toglie da qui.

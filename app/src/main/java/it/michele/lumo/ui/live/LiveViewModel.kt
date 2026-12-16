@@ -256,6 +256,25 @@ class LiveViewModel(application: Application) : AndroidViewModel(application) {
         openGuide(state.channels.indexOfFirst { it.id == state.lastChannelId }.coerceAtLeast(0))
     }
 
+    /**
+     * Dalla guida senza video: un'altra categoria, dalla prima riga e allo stesso orario. Una categoria
+     * senza canali (Preferiti vuoti) non si apre.
+     */
+    fun selectGuideCategory(id: String) {
+        val guide = _state.value.guide ?: return
+        val before = _state.value.categoryId
+        if (id == before) return
+        selectCategory(id)
+        val channels = _state.value.channels
+        if (channels.isEmpty()) {
+            selectCategory(before)
+            return
+        }
+        val now = System.currentTimeMillis() / 1000
+        val rows = channels.mapNotNull { item -> cachedGuide(item.id, now)?.let { item.id to GuideRow.Loaded(it) } }
+        _state.update { it.copy(guide = guide.copy(channels = channels, row = 0, rows = rows.toMap())) }
+    }
+
     private fun cachedGuide(channelId: Int, now: Long): List<Programme>? =
         guideCache[channelId]?.takeIf { now - it.first < EPG_FRESH_SECONDS }?.second
 

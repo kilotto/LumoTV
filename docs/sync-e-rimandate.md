@@ -16,3 +16,15 @@
 - 7c Trailer e cast con TMDB senza chiave nell'APK: un Cloudflare Worker dell'utente tiene la chiave come segreto (`TMDB_TOKEN`), l'app gli chiede solo trailer mancanti, cast e filmografia. Indirizzo del Worker in `local.properties` (fuori da git, eccezione da confermare a «nessun server nel codice»); senza indirizzo l'app si comporta come oggi. Il Worker non registra i titoli; in Informazioni va la dicitura richiesta da TMDB. Ordine: prima il trailer, poi cast con foto e titoli dell'attore presenti nel catalogo. Il cast di 7b passa qui
 
 Dopo la tappa 9: promemoria dalla guida per i programmi futuri (le notifiche sulla Fire TV potrebbero essere limitate: verificare).
+
+## 8b Login con QR (nel backlog: non iniziare finché l'utente non lo chiede)
+
+Decisioni già prese (16/12/2026):
+- Pagina locale sulla Fire TV: pulsante «Usa il telefono» sotto «Accedi»; l'app avvia un mini server sulla rete di casa (`ServerSocket` scritto a mano) e mostra QR e link `http://IP:porta/codice`. Il telefono apre una pagina in italiano con server, utente e password; la Fire TV compila i campi e prova l'accesso come oggi
+- Sicurezza: codice casuale monouso nel link, un solo invio accettato, server chiuso dopo l'invio, con Indietro o dopo 5 minuti; niente log né URL con i dati; il server parte solo dopo l'OK sul pulsante
+- Tecnica: `zxing-core` (Apache-2.0) per il QR, permesso `ACCESS_WIFI_STATE`; test unitari del server con dati inventati
+- Grafica: il pannello a destra sostituisce i campi (QR nero su avorio, link, «In attesa del telefono…», «Torna alla tastiera» con il focus iniziale; Indietro fa lo stesso). Senza Wi-Fi: «Rete non disponibile, usa la tastiera»
+
+## Roadmap piccole rifiniture
+
+- Ricerca: i riquadri dei canali TV possono essere più piccoli o presentati diversamente (deciso il 16/12/2026 di rimandare, non fare finché l'utente non lo chiede)

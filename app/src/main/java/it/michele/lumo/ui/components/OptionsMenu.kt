@@ -3,9 +3,12 @@ package it.michele.lumo.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,7 +35,14 @@ data class Option(val label: String, val removes: Boolean = false, val action: (
 
 /** Menu contestuale. Indietro o Menu chiudono e il focus torna dov'era. */
 @Composable
-fun OptionsMenu(title: String, options: List<Option>, onChoose: (Option) -> Unit, onClose: () -> Unit) {
+fun OptionsMenu(
+    title: String,
+    options: List<Option>,
+    onChoose: (Option) -> Unit,
+    onClose: () -> Unit,
+    /** La voce che prende il focus all'apertura. */
+    initial: Int = 0,
+) {
     val focus = remember { FocusRequester() }
     // Le voci non devono cambiare scritta mentre il menu si chiude.
     val shown = remember { options }
@@ -70,15 +80,21 @@ fun OptionsMenu(title: String, options: List<Option>, onChoose: (Option) -> Unit
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(bottom = 8.dp),
             )
-            shown.forEachIndexed { index, option ->
-                TvRow(
-                    onClick = {
-                        onClose()
-                        onChoose(option)
-                    },
-                    modifier = if (index == 0) Modifier.focusRequester(focus) else Modifier,
-                ) {
-                    Text(option.label)
+            // Con molte voci (le categorie) l'elenco scorre; il focus porta in vista la voce.
+            Column(
+                Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                shown.forEachIndexed { index, option ->
+                    TvRow(
+                        onClick = {
+                            onClose()
+                            onChoose(option)
+                        },
+                        modifier = if (index == initial) Modifier.focusRequester(focus) else Modifier,
+                    ) {
+                        Text(option.label)
+                    }
                 }
             }
         }

@@ -1,0 +1,46 @@
+<!DOCTYPE html><html lang="it"><meta charset="utf-8"><title>Guida TV: categorie</title>
+<style>
+body{background:#000;color:#F2E6D0;font:14px system-ui;margin:24px}
+h2{font-weight:600;margin:28px 0 8px}
+.tv{width:960px;height:540px;background:#08161F;position:relative;overflow:hidden;border:1px solid #24506A}
+.top{position:absolute;left:32px;top:24px;right:32px;height:90px}
+.top b{font-size:22px}.m{color:#B9B3A6}
+.grid{position:absolute;top:130px;right:32px;bottom:24px}
+.row{height:48px;margin-bottom:4px;display:flex;gap:4px;align-items:center}
+.ch{width:130px;background:#F2E6D0;color:#08161F;padding:4px 8px;border-radius:6px;height:100%;box-sizing:border-box;font-weight:600}
+.p{background:#0F2535;border-radius:6px;height:100%;box-sizing:border-box;padding:6px 8px;overflow:hidden;white-space:nowrap}
+.f{outline:3px solid #F2E6D0}
+.cats{position:absolute;left:32px;top:130px;width:200px;bottom:24px}
+.cat{height:40px;line-height:40px;padding:0 12px;border-radius:6px;white-space:nowrap}
+.sel{background:#24506A}
+.menu{position:absolute;left:300px;top:150px;width:360px;background:#12303F;border-radius:10px;padding:12px;box-shadow:0 8px 30px #000}
+.menu div{height:36px;line-height:36px;padding:0 12px;border-radius:6px}
+</style>
+<h2>A · Colonna a sinistra (◀ dal primo programma entra nella colonna, OK sceglie, ▶ torna alla griglia)</h2>
+<div class="tv">
+ <div class="top"><b>Il Commissario Montalbano</b><div class="m">Rai 1 · 21:20 – 23:10</div></div>
+ <div class="cats">
+  <div class="m" style="font-size:12px;margin-bottom:6px">CATEGORIE</div>
+  <div class="cat">★ Preferiti <span class="m">12</span></div>
+  <div class="cat sel">Tutti i canali <span class="m">840</span></div>
+  <hr style="border:0;border-top:1px solid #45606E">
+  <div class="cat">Rai <span class="m">18</span></div><div class="cat">Mediaset <span class="m">22</span></div><div class="cat">Sport <span class="m">64</span></div><div class="cat">Cinema <span class="m">31</span></div>
+ </div>
+ <div class="grid" style="left:250px">
+  <div class="row"><div class="ch f">Rai 1</div><div class="p f" style="width:260px">Montalbano</div><div class="p" style="flex:1">TG1</div></div>
+  <div class="row"><div class="ch">Rai 2</div><div class="p" style="flex:1">Film</div></div>
+  <div class="row"><div class="ch">Rai 3</div><div class="p" style="flex:1">Report</div></div>
+  <div class="row"><div class="ch">Canale 5</div><div class="p" style="flex:1">Show</div></div>
+ </div>
+</div>
+<h2>B · Menu con OK lungo (la griglia resta com'è; la categoria è nell'intestazione)</h2>
+<div class="tv">
+ <div class="top"><b>Il Commissario Montalbano</b><div class="m">Rai 1 · 21:20 – 23:10 &nbsp;·&nbsp; <span style="color:#F2E6D0">Categoria: Tutti i canali ▾ (OK lungo)</span></div></div>
+ <div class="grid" style="left:32px;opacity:.4">
+  <div class="row"><div class="ch f">Rai 1</div><div class="p" style="width:260px">Montalbano</div><div class="p" style="flex:1">TG1</div></div>
+  <div class="row"><div class="ch">Rai 2</div><div class="p" style="flex:1">Film</div></div>
+ </div>
+ <div class="menu"><div class="m" style="height:24px;line-height:24px;font-size:12px">Categoria</div>
+  <div>★ Preferiti</div><div class="sel">Tutti i canali</div><div>Rai</div><div>Mediaset</div><div>Sport</div></div>
+</div>
+<p class="m">A: più scopribile e coerente con la lista canali, ma la griglia perde ~220 px. B: nessun cambio di layout, ma l'OK lungo non si scopre da solo.</p>

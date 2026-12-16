@@ -1,0 +1,56 @@
+<!DOCTYPE html><html lang="it"><meta charset="utf-8"><title>Guida TV: categoria in alto (variante B)</title>
+<style>
+body{background:#000;color:#F2E6D0;font:14px system-ui;margin:24px}
+h2{font-weight:600;margin:28px 0 8px}
+.tv{width:960px;height:540px;background:#08161F;position:relative;overflow:hidden;border:1px solid #24506A}
+.top{position:absolute;left:24px;top:20px;right:24px}
+.top .m{color:#B9B3A6}.top b{font-size:22px;display:block;margin:2px 0}
+.chip{position:absolute;left:24px;top:150px;height:28px;line-height:28px;padding:0 12px;border-radius:14px;background:#12303F;white-space:nowrap}
+.chip.f{outline:3px solid #F2E6D0;background:#24506A}
+.chip small{color:#B9B3A6}
+.ruler{position:absolute;left:24px;right:24px;top:186px;color:#B9B3A6;font-size:12px;height:20px}
+.grid{position:absolute;left:24px;right:24px;top:206px}
+.row{height:46px;margin-bottom:4px;display:flex;gap:4px}
+.ch{width:164px;display:flex;align-items:center;gap:8px;font-weight:600;font-size:12px}
+.logo{width:44px;height:30px;background:#F2E6D0;border-radius:5px}
+.p{background:#12303F;border-radius:6px;padding:0 8px;line-height:46px;white-space:nowrap;overflow:hidden}
+.f{outline:3px solid #F2E6D0;background:#24506A}
+.video{position:absolute;right:24px;top:20px;width:256px;height:130px;background:#1b3a4a;border-radius:6px;text-align:center;line-height:130px;color:#B9B3A6}
+.menu{position:absolute;left:24px;top:182px;width:320px;background:#12303F;border-radius:10px;padding:10px;box-shadow:0 8px 30px #000}
+.menu div{height:34px;line-height:34px;padding:0 12px;border-radius:6px}
+.menu .s{background:#24506A}.menu .f{outline:3px solid #F2E6D0}
+.m2{color:#B9B3A6}
+</style>
+<h2>1 · Guida dalla Home: la categoria è sempre visibile; ▲ dalla prima riga porta sul chip</h2>
+<div class="tv">
+ <div class="top"><span class="m">Rai 1 HD · 21:30 – 23:30 · restano 21 min</span><b>Cenerentola</b><span>Dopo la morte della madre, il padre di Cenerentola si risposa…</span></div>
+ <div class="chip f">▴ Tutti i canali <small>· 24316</small></div>
+ <div class="ruler"><span style="margin-left:170px">22:30</span><span style="margin-left:150px">23:00</span><span style="margin-left:150px">23:30</span><span style="margin-left:150px">00:00</span></div>
+ <div class="grid">
+  <div class="row"><div class="ch"><div class="logo"></div>RAI 1 HEVC</div><div class="p" style="width:260px">Cenerentola</div><div class="p" style="flex:1">Porta a Porta</div></div>
+  <div class="row"><div class="ch"><div class="logo"></div>Rai 1 FHD</div><div class="p" style="width:260px">Cenerentola</div><div class="p" style="flex:1">Porta a Porta</div></div>
+  <div class="row"><div class="ch"><div class="logo"></div>Rai 1 HD</div><div class="p" style="width:260px">Cenerentola</div><div class="p" style="flex:1">Porta a Porta</div></div>
+ </div>
+</div>
+<p class="m2">Il chip sta nello spazio vuoto tra la trama e il righello (oggi inutilizzato). La griglia torna a tutta larghezza. Con il focus sul chip la griglia non mostra riquadri a fuoco. ▼ torna alla prima riga.</p>
+
+<h2>2 · OK sul chip: menu con le categorie (stesso OptionsMenu del resto dell'app, scorre)</h2>
+<div class="tv">
+ <div class="top" style="opacity:.4"><span class="m">Rai 1 HD · 21:30 – 23:30</span><b>Cenerentola</b></div>
+ <div class="chip f" style="opacity:.6">▴ Tutti i canali <small>· 24316</small></div>
+ <div class="grid" style="opacity:.35">
+  <div class="row"><div class="ch"><div class="logo"></div>RAI 1 HEVC</div><div class="p" style="flex:1">Cenerentola</div></div>
+ </div>
+ <div class="menu"><div class="m2" style="height:22px;line-height:22px;font-size:12px">Categoria</div>
+  <div>★ Preferiti <span class="m2">· 4</span></div><div class="s f">Tutti i canali <span class="m2">· 24316</span></div><div>Top Italia <span class="m2">· 170</span></div><div>Top Italia [HI-DEF] <span class="m2">· 93</span></div><div>Pluto TV <span class="m2">· 205</span></div><div class="m2">▾ altre…</div></div>
+</div>
+
+<h2>3 · Con un canale in riproduzione (video in piccolo): chip visibile ma non attivabile</h2>
+<div class="tv">
+ <div class="top" style="right:300px"><span class="m">Rai 1 HD · 21:30 – 23:30</span><b>Cenerentola</b><span>Dopo la morte della madre…</span></div>
+ <div class="video">video in piccolo</div>
+ <div class="chip" style="color:#B9B3A6">Tutti i canali <small>· 24316</small></div>
+ <div class="ruler"><span style="margin-left:170px">22:30</span><span style="margin-left:150px">23:00</span></div>
+ <div class="grid"><div class="row"><div class="ch"><div class="logo"></div>Rai 1 HD</div><div class="p f" style="width:260px">Cenerentola</div><div class="p" style="flex:1">Porta a Porta</div></div></div>
+</div>
+<p class="m2">Qui ▲ non fa nulla sul chip: cambiare categoria sposterebbe l'indice del canale in onda. In alternativa si può permettere il cambio fermando il video: da decidere.</p>
