@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import it.michele.lumo.ui.Screen
+import it.michele.lumo.ui.update.UpdateState
 import it.michele.lumo.ui.components.TvRow
 import java.text.DateFormat
 import java.util.Date
@@ -52,6 +53,9 @@ fun SettingsScreen(
     onLogout: () -> Unit,
     hideSuperHigh: Boolean,
     onHideSuperHigh: (Boolean) -> Unit,
+    update: UpdateState,
+    onCheckUpdate: () -> Unit,
+    onOpenUpdate: () -> Unit,
 ) {
     val verified = state.account != null
     var pane by rememberSaveable { mutableStateOf(Pane.ACCOUNT) }
@@ -59,7 +63,7 @@ fun SettingsScreen(
     /** La prima voce del contenuto a schermo. */
     val contentFocus = remember { FocusRequester() }
     var inContent by remember { mutableStateOf(false) }
-    val hasContent = pane != Pane.ABOUT
+    val hasContent = true
 
     LaunchedEffect(verified) {
         withFrameNanos { }
@@ -77,7 +81,7 @@ fun SettingsScreen(
                     selectedColor = SelectedOnPanel,
                     modifier = Modifier
                         .focusRequester(menuFocus.getValue(item))
-                        .focusProperties { right = if (item == Pane.ABOUT) FocusRequester.Cancel else contentFocus }
+                        .focusProperties { right = contentFocus }
                         .onFocusChanged { if (it.isFocused) pane = item },
                 ) {
                     Text(item.title)
@@ -115,7 +119,7 @@ fun SettingsScreen(
                             "visibili. Vale solo per questo dispositivo.",
                     )
                 }
-                Pane.ABOUT -> About()
+                Pane.ABOUT -> About(update, onCheckUpdate, onOpenUpdate, row.focusRequester(contentFocus))
             }
         }
     }
@@ -163,10 +167,40 @@ private fun Account(
 }
 
 @Composable
-private fun About() {
+private fun About(update: UpdateState, onCheck: () -> Unit, onOpen: () -> Unit, first: Modifier) {
     val context = LocalContext.current
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
     Detail("Versione", version)
+    val busy = update is UpdateState.Checking || update is UpdateState.Downloading
+    TvRow(
+        onClick = {
+            when {
+                busy -> Unit
+                update is UpdateState.Available || update is UpdateState.Downloading -> onOpen()
+                else -> onCheck()
+            }
+        },
+        selected = true,
+        modifier = first,
+    ) {
+        Text(
+            when (update) {
+                is UpdateState.Available -> "Aggiorna a ${update.info.versionName}"
+                is UpdateState.Checking -> "Controllo in corso…"
+                is UpdateState.Failed -> "Riprova a cercare aggiornamenti"
+                else -> "Cerca aggiornamenti"
+            },
+            Modifier.weight(1f),
+        )
+        Text(
+            when (update) {
+                is UpdateState.UpToDate -> "Sei aggiornato"
+                is UpdateState.Available -> "Nuova"
+                is UpdateState.Failed -> update.error.title
+                else -> ""
+            },
+        )
+    }
     Note(
         "Lumo è un lettore: non fornisce canali, film o serie. Per la riproduzione usa AndroidX Media3 " +
             "(Apache 2.0) e il decoder FFmpeg di Jellyfin (GPL-3.0): chi riceve l'app ha diritto al sorgente. " +
