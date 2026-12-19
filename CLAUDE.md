@@ -44,6 +44,7 @@ Live con guida TV, Film, Serie, ricerca, Preferiti, Da vedere (separati), Sugger
 - Prima di cambiare la grafica si preparano mockup da approvare (risparmia tempo e token).
 - Prima di inviare tasti alla Fire TV si guarda lo schermo, anche dopo un'attesa: può essere in uso.
 - Build (si usa il Java di Android Studio): `JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew assembleDebug`
+- A ogni release si aggiorna `CHANGELOG.md` (una sezione per versione) insieme alla riga in `docs/distribuzione.md`.
 - Test e controlli: `./gradlew testDebugUnitTest lintDebug`. APK: `app/build/outputs/apk/debug/app-debug.apk`
 - Per risparmiare token: Gradle con `--quiet` e `2>&1 | tail -40`; logcat con `adb logcat -d -s Lumo | tail -50`. Non leggere file interi se basta un intervallo di righe.
 - Installato solo l'SDK `android-37.0`: le versioni di Compose/AndroidX che richiedono 37.1 non compilano (Compose BOM fermo a 2026.09.00).
