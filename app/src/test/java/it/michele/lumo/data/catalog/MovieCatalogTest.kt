@@ -50,11 +50,54 @@ class MovieCatalogTest {
     }
 
     @Test fun categorieEOrdine() {
-        assertEquals(listOf(TitleCatalog.FAVORITES_ID, TitleCatalog.WATCHLIST_ID, TitleCatalog.RECENT_ID, TitleCatalog.WATCHED_ID, TitleCatalog.ALL_ID, "1", "2"), catalog.categories.map { it.id })
+        assertEquals(listOf(TitleCatalog.RECENT_ID, TitleCatalog.TOP_RATED_ID, TitleCatalog.WATCHLIST_ID, TitleCatalog.FAVORITES_ID, TitleCatalog.WATCHED_ID, TitleCatalog.ALL_ID, "1", "2"), catalog.categories.map { it.id })
         assertEquals(listOf(5, 4, 3, 2, 1), catalog.titlesIn(TitleCatalog.ALL_ID).map { it.id })
         // Nei recenti "Faro Blu" compare una volta sola.
         assertEquals(listOf(5, 4, 3), catalog.titlesIn(TitleCatalog.RECENT_ID).map { it.id })
         assertNull(catalog.title(6))
+    }
+
+    @Test fun piuVotatiDaSetteInSuSenzaDoppioni() {
+        fun rated(id: Int, name: String, rating: Double, category: String = "1") =
+            Movie(id, name, null, category, rating = rating, ext = "mp4", added = id.toLong())
+        val top = build(
+            categories,
+            listOf(
+                rated(1, "Alfa (2001)", 7.0),
+                rated(2, "Beta (2002)", 6.9),
+                rated(3, "Gamma (2003)", 8.5),
+                rated(4, "Delta (2004)", 7.0),
+                rated(5, "Senza voto (2005)", 0.0),
+                // Stessa copia in un'altra categoria: una sola volta.
+                rated(6, "Gamma (2003)", 8.5, category = "2"),
+                rated(7, "Vietato", 9.5, category = "9"),
+            ),
+        )
+        // Dal voto più alto; a parità il più recente (Delta prima di Alfa); niente adulti né sotto 7.
+        assertEquals(listOf(6, 4, 1), top.titlesIn(TitleCatalog.TOP_RATED_ID).map { it.id })
+    }
+
+    @Test fun piuVotatiIgnoraIlVotoRiempitivoEPrediligeLaVersioneMigliore() {
+        fun m(id: Int, name: String, rating: Double, tmdb: Int?) =
+            Movie(id, name, null, "1", rating = rating, ext = "mp4", added = id.toLong(), tmdbId = tmdb)
+        val top = build(
+            categories,
+            listOf(
+                // Voto vero 8,1 sulla FHD, 10 di riempimento sull'altra: si mostra la FHD.
+                m(1, "Treno (2024) FHD", 8.1, 100), m(2, "Treno (2024)", 10.0, 100),
+                // Il voto vero è sotto 7: fuori.
+                m(3, "Scoop (2024) FHD", 6.4, 101), m(4, "Scoop (2024)", 10.0, 101),
+                // La FHD ha il riempitivo, la normale il voto vero: si mostra la normale.
+                m(5, "Axel (2024) FHD", 10.0, 102), m(6, "Axel (2024)", 7.4, 102),
+                // Solo 10, o 10 e 0: nessun voto vero, fuori.
+                m(7, "Tyrone (2023) FHD", 10.0, 103), m(8, "Tyrone (2023)", 10.0, 103),
+                m(9, "Solo dieci (2020)", 10.0, 104),
+                // Uno 0 e un voto vero alto: entra.
+                m(10, "Sakura (1998)", 0.0, 105), m(11, "Sakura (1998) FHD", 8.0, 105),
+            ),
+        )
+        // 8,1 prima di 8,0 prima di 7,4.
+        assertEquals(listOf(1, 11, 6), top.titlesIn(TitleCatalog.TOP_RATED_ID).map { it.id })
     }
 
     @Test fun altreVersioniSoloDelloStessoAnno() {

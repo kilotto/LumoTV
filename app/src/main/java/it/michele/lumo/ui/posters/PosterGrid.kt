@@ -244,6 +244,7 @@ fun <T : Title> PosterBrowser(
                         TitleCatalog.FAVORITES_ID -> R.drawable.ic_heart
                         TitleCatalog.WATCHLIST_ID -> R.drawable.ic_bookmark
                         TitleCatalog.RECENT_ID -> R.drawable.ic_clock
+                        TitleCatalog.TOP_RATED_ID -> R.drawable.ic_star
                         TitleCatalog.WATCHED_ID -> R.drawable.ic_check
                         TitleCatalog.ALL_ID -> R.drawable.ic_grid
                         else -> null
@@ -252,6 +253,8 @@ fun <T : Title> PosterBrowser(
                         TitleCatalog.FAVORITES_ID -> favorites.count { catalog.title(it) != null }
                         TitleCatalog.WATCHLIST_ID -> watchlist.count { catalog.title(it) != null }
                         TitleCatalog.WATCHED_ID -> watched.count { catalog.title(it) != null }
+                        // Liste lunghe per natura: il totale non dice nulla.
+                        TitleCatalog.RECENT_ID, TitleCatalog.TOP_RATED_ID -> null
                         else -> catalog.titlesIn(category.id).size
                     }
                     CategoryRow(

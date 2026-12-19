@@ -136,6 +136,7 @@ class SeriesViewModel(application: Application) : AndroidViewModel(application) 
         val catalog = withContext(Dispatchers.Default) {
             TitleCatalog.build(
                 categories, titles, "Aggiunte di recente", "Tutte le serie", "Completate", hideSuperHigh = hide,
+                topRatedName = "Le più votate",
             )
         }
         // Impostazione cambiata nel frattempo: ci pensa la ricostruzione partita con quella nuova.
