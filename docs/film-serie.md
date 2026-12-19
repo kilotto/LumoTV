@@ -25,3 +25,5 @@
 - Spariscono da categorie, «Tutto», Ricerca, novità, Canali recenti, versioni, simili e suggeriti
 - Restano Preferiti, Da vedere, Visti e Continua a guardare
 - Un film 4K che non lo dichiara né nel nome né nella categoria resta visibile
+
+- Cerca (19/12/2026): prima voce della colonna categorie in Film e Serie, con la lente. OK apre la tastiera di Lumo (`ui/posters/PosterSearch`) e i risultati sono solo film (o solo serie), sempre su tutto il catalogo, senza duplicati dello stesso titolo, al massimo 300. Il testo resta quando si apre una scheda e si torna; Indietro dai risultati torna alla tastiera, dalla tastiera alla lista

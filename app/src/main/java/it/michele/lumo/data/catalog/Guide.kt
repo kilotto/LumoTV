@@ -15,6 +15,27 @@ object Guide {
     fun canReplay(channel: Channel, programme: Programme, now: Long): Boolean =
         channel.hasArchive && programme.start < now && programme.start > now - channel.archiveDays * DAY
 
+    /**
+     * Il programma subito dopo [current], solo se è la stessa trasmissione (stesso titolo prima di
+     * «:» o « - ») e si può rivedere: serve a far proseguire il Replay (puntate di fila).
+     */
+    fun nextOfSameShow(channel: Channel, programmes: List<Programme>, current: Programme, now: Long): Programme? {
+        val next = programmes.filter { it.start >= current.stop - SEQUENCE_TOLERANCE && it !== current }
+            .minByOrNull { it.start } ?: return null
+        // Deve seguire senza buchi: un programma di ore dopo non è il «successivo».
+        if (next.start - current.stop > SEQUENCE_TOLERANCE) return null
+        return next.takeIf { sameShow(current.title, it.title) && canReplay(channel, it, now) }
+    }
+
+    fun sameShow(a: String, b: String): Boolean {
+        val first = showName(a)
+        return first.isNotEmpty() && first == showName(b)
+    }
+
+    private fun showName(title: String): String =
+        title.split(':', '–', '—', '…').first().substringBefore(" - ")
+            .lowercase().filter { it.isLetterOrDigit() }
+
     /** Programma su cui aprire la guida: quello in onda, altrimenti il prossimo, altrimenti l'ultimo. */
     fun initial(programmes: List<Programme>, now: Long): Programme? =
         now(programmes, now) ?: next(programmes, now) ?: programmes.lastOrNull()
@@ -31,4 +52,5 @@ object Guide {
     }
 
     private const val DAY = 86_400L
+    private const val SEQUENCE_TOLERANCE = 300L
 }

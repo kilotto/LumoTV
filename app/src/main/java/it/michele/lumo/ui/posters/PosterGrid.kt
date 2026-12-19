@@ -87,9 +87,24 @@ fun <T : Title> PosterBrowser(
     watched: List<Int>,
     /** Voci del tasto Menu; il secondo parametro è l'elenco a schermo, se è uno dei due. */
     optionsOf: (T, SavedList?) -> List<Option>,
+    /** «Cerca» in cima alle categorie: cerca sempre in tutto il catalogo. */
+    search: BrowserSearch<T>,
 ) {
     if (catalog == null || catalog.isEmpty) {
         BrowserMessage(texts, catalog == null && error == null, error, onReload, onHome)
+        return
+    }
+    if (search.active) {
+        PosterSearch(
+            title = "Cerca in ${texts.section}",
+            search = search.copy(onActive = { if (!it) onLeaveGrid(); search.onActive(it) }),
+            lastId = lastId,
+            progressOf = progressOf,
+            qualityOf = qualityOf,
+            favorites = favorites,
+            watchlist = watchlist,
+            onOpen = onOpen,
+        )
         return
     }
 
@@ -179,6 +194,18 @@ fun <T : Title> PosterBrowser(
 
     Row(Modifier.fillMaxSize()) {
         SidePanel(texts.section, compact = true) {
+            CategoryRow(
+                "Cerca",
+                count = null,
+                selected = false,
+                onClick = {
+                    // Tornando dalla ricerca il focus riparte dalle categorie, non da un titolo.
+                    onLeaveGrid()
+                    search.onActive(true)
+                },
+                icon = R.drawable.ic_search,
+                divider = true,
+            )
             LazyColumn(
                 state = categoryState,
                 modifier = Modifier
@@ -203,7 +230,7 @@ fun <T : Title> PosterBrowser(
                                 }
                             }
                             // Agli estremi il focus non deve saltare sulle locandine.
-                            Key.DirectionUp -> return@onPreviewKeyEvent focusedCategory == 0
+                            Key.DirectionUp -> return@onPreviewKeyEvent false
                             Key.DirectionDown -> return@onPreviewKeyEvent focusedCategory == categories.lastIndex
                             else -> return@onPreviewKeyEvent false
                         }

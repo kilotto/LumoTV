@@ -1,7 +1,19 @@
 package it.michele.lumo.ui.live
 
 import android.view.LayoutInflater
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.LinearEasing
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +23,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import it.michele.lumo.data.xtream.Programme
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,6 +83,9 @@ fun ReplayScreen(
     serverTimeZone: String?,
     onExit: () -> Unit,
     onStop: () -> Unit,
+    /** Il programma successivo della stessa trasmissione, se c'è (puntate di fila). */
+    findNext: suspend () -> Programme?,
+    onNext: (Programme) -> Unit,
     /** Il punto raggiunto, per "Continua a guardare". */
     onProgress: (positionMillis: Long, finished: Boolean) -> Unit,
 ) {
@@ -106,10 +127,38 @@ fun ReplayScreen(
     val seekFlow = live?.seekTarget
     val seekTarget = if (seekFlow != null) seekFlow.collectAsStateWithLifecycle().value else null
 
+    val lookNext by rememberUpdatedState(findNext)
+    val goNext by rememberUpdatedState(onNext)
+    var upNext by remember { mutableStateOf<Programme?>(null) }
+    var ending by remember { mutableStateOf(false) }
     fun finish() {
+        if (ending) return
+        ending = true
         finished = true
         save(request.durationMillis, true)
-        onExit()
+        // Se il server continua oltre il programma, il video si ferma qui.
+        live?.setPaused(true)
+        scope.launch {
+            val next = lookNext()
+            if (next == null) onExit() else upNext = next
+        }
+    }
+    var countdown by remember { mutableIntStateOf(NEXT_SECONDS) }
+    LaunchedEffect(upNext) {
+        val next = upNext ?: return@LaunchedEffect
+        countdown = NEXT_SECONDS
+        while (countdown > 0) {
+            delay(1000)
+            countdown--
+        }
+        goNext(next)
+    }
+    // Icona di salto al centro, per capire cosa sta succedendo.
+    var skip by remember { mutableIntStateOf(0) }
+    var skipCount by remember { mutableIntStateOf(0) }
+    LaunchedEffect(skipCount) {
+        delay(SKIP_MILLIS)
+        skip = 0
     }
     var position by remember { mutableLongStateOf(replay.startMillis) }
     LaunchedEffect(live) {
@@ -135,12 +184,17 @@ fun ReplayScreen(
 
     val videoFocus = remember { FocusRequester() }
     val retryFocus = remember { FocusRequester() }
-    LaunchedEffect(failed != null) {
+    val nextFocus = remember { FocusRequester() }
+    LaunchedEffect(failed != null, upNext != null) {
         withFrameNanos { }
-        (if (failed != null) retryFocus else videoFocus).requestFocus()
+        when {
+            upNext != null -> nextFocus.requestFocus()
+            failed != null -> retryFocus.requestFocus()
+            else -> videoFocus.requestFocus()
+        }
     }
     BackHandler { onExit() }
-    val infoShown = infoVisible || paused || seekTarget != null || playback == PlaybackState.Loading
+    val infoShown = upNext == null && (infoVisible || paused || seekTarget != null || playback == PlaybackState.Loading)
 
     Box(
         Modifier
@@ -149,15 +203,15 @@ fun ReplayScreen(
             .onPreviewKeyEvent { event ->
                 val player = live
                 // Con un errore a schermo i tasti servono ai pulsanti.
-                if (player == null || failed != null) return@onPreviewKeyEvent false
+                if (player == null || failed != null || upNext != null) return@onPreviewKeyEvent false
                 val action: () -> Unit = when (event.key) {
                     // Il primo OK mostra solo le informazioni, il secondo mette in pausa.
                     Key.DirectionCenter, Key.Enter -> ({ if (infoShown) player.setPaused(!paused) })
                     Key.MediaPlayPause -> ({ player.setPaused(!paused) })
                     Key.MediaPlay -> ({ player.setPaused(false) })
                     Key.MediaPause -> ({ player.setPaused(true) })
-                    Key.DirectionLeft, Key.MediaRewind -> ({ player.seek(-1) })
-                    Key.DirectionRight, Key.MediaFastForward -> ({ player.seek(1) })
+                    Key.DirectionLeft, Key.MediaRewind -> ({ player.seek(-1); skip = -1; skipCount++ })
+                    Key.DirectionRight, Key.MediaFastForward -> ({ player.seek(1); skip = 1; skipCount++ })
                     Key.DirectionUp, Key.DirectionDown -> ({})
                     else -> return@onPreviewKeyEvent false
                 }
@@ -182,7 +236,22 @@ fun ReplayScreen(
         Box(Modifier.fillMaxSize().focusRequester(videoFocus).focusable())
 
         if (playback == PlaybackState.Loading) {
-            Text("Carico il Replay…", Modifier.align(Alignment.Center), color = Color.White)
+            // Il server non dice quanto manca: barra che scorre e secondi trascorsi.
+            var seconds by remember { mutableIntStateOf(0) }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    delay(1000)
+                    seconds++
+                }
+            }
+            Column(
+                Modifier.align(Alignment.Center),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("Carico il Replay…  $seconds s", color = Color.White)
+                LoadingBar(Modifier.width(360.dp))
+            }
         }
         if (failed != null) {
             Column(
@@ -194,6 +263,36 @@ fun ReplayScreen(
                 Text(failed.hint)
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     LumoButton("Riprova", { live?.retry() }, Modifier.focusRequester(retryFocus))
+                    LumoButton("Torna alla guida", onExit)
+                }
+            }
+        }
+        if (skip != 0 && upNext == null) {
+            Column(
+                Modifier.align(Alignment.Center).clip(RoundedCornerShape(24.dp))
+                    .background(Color(0xCC08161F)).padding(horizontal = 40.dp, vertical = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Image(
+                    painterResource(if (skip < 0) R.drawable.ic_rewind else R.drawable.ic_forward),
+                    contentDescription = if (skip < 0) "Indietro di 1 minuto" else "Avanti di 1 minuto",
+                    Modifier.size(80.dp),
+                )
+                Text("1 min", style = MaterialTheme.typography.titleMedium, color = Color.White)
+            }
+        }
+        upNext?.let { next ->
+            Column(
+                Modifier.align(Alignment.Center).background(Color(0xEE08161F)).padding(32.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("Prossimo programma", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(next.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("${clockTime(next.start)}–${clockTime(next.stop)}  ·  parte tra $countdown s")
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    LumoButton("Avvia ora", { goNext(next) }, Modifier.focusRequester(nextFocus))
                     LumoButton("Torna alla guida", onExit)
                 }
             }
@@ -241,6 +340,28 @@ fun ReplayScreen(
     }
 }
 
+/** Barra senza fine: un tratto che scorre avanti e indietro. */
+@Composable
+private fun LoadingBar(modifier: Modifier = Modifier) {
+    val phase by rememberInfiniteTransition(label = "caricamento").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Reverse),
+        label = "posizione",
+    )
+    BoxWithConstraints(modifier.height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x33FFFFFF))) {
+        val segment = maxWidth * 0.3f
+        Box(
+            Modifier
+                .offset(x = (maxWidth - segment) * phase)
+                .width(segment)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(3.dp))
+                .background(MaterialTheme.colorScheme.primary),
+        )
+    }
+}
+
 private fun duration(millis: Long): String {
     val seconds = millis / 1000
     val minutes = "%02d:%02d".format(seconds / 60 % 60, seconds % 60)
@@ -252,3 +373,5 @@ private const val SETTLE_MILLIS = 600L
 private const val INFO_MILLIS = 4_000L
 private const val OVERRUN_MILLIS = 60_000L
 private const val SAVE_TICKS = 20
+private const val NEXT_SECONDS = 8
+private const val SKIP_MILLIS = 900L
