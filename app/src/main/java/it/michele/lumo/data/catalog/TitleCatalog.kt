@@ -4,8 +4,8 @@ import it.michele.lumo.data.xtream.Category
 import it.michele.lumo.data.xtream.Title
 
 /**
- * Categorie e titoli (film o serie) da mostrare. Le prime categorie sono Preferiti e Da vedere (vedi la
- * libreria), poi gli aggiunti di recente, i visti (o completate) e tutti.
+ * Categorie e titoli (film o serie) da mostrare. Le prime categorie sono gli aggiunti di recente e i più
+ * votati, poi Da vedere e Preferiti (vedi la libreria), i visti (o completate) e tutti.
  * I titoli in altissima qualità nascosti escono da categorie, ricerca, versioni e simili, ma restano
  * raggiungibili per numero ([title]): Preferiti e altri elenchi dell'utente si vedono sempre.
  * Costruirlo e cercare versioni e simili richiede tempo con cataloghi grandi: mai sul thread principale.
@@ -30,8 +30,28 @@ class TitleCatalog<T : Title> private constructor(
         .take(RECENT_LIMIT)
         .toList()
 
+    /**
+     * Voto da 7 in su, una sola versione per titolo. Il fornitore mette il voto vero solo su alcune versioni
+     * dello stesso film e un riempitivo (10, o 0) sulle altre: contano i voti tra 0 e 10 esclusi, il più basso
+     * del gruppo (stesso codice TMDB, o stesso titolo e anno) decide, e si mostra la versione migliore tra
+     * quelle con un voto vero. Senza voti veri il titolo non entra. Dal voto più alto, a parità il più recente.
+     */
+    private val topRated by lazy {
+        listed.groupBy { it.tmdbId?.let { id -> "tmdb:$id" } ?: "${titles.getValue(it.id)}|${MovieTitles.year(it.name)}" }
+            .values
+            .mapNotNull { group ->
+                val real = group.filter { it.rating > 0.0 && it.rating < FILLER_RATING }
+                if (real.isEmpty() || real.minOf { it.rating } < TOP_RATED_MIN) return@mapNotNull null
+                // maxByOrNull tiene il primo a parità, cioè il più recente.
+                real.maxByOrNull { QUALITY_ORDER.indexOf(quality(it)) }
+            }
+            .distinctBy { titles.getValue(it.id).ifEmpty { it.name } }
+            .sortedByDescending { it.rating }
+    }
+
     fun titlesIn(categoryId: String): List<T> = when (categoryId) {
         RECENT_ID -> recent
+        TOP_RATED_ID -> topRated
         ALL_ID -> listed
         else -> byCategory[categoryId].orEmpty()
     }
@@ -102,6 +122,10 @@ class TitleCatalog<T : Title> private constructor(
         const val FAVORITES_ID = "lumo.favorites"
         const val WATCHLIST_ID = "lumo.watchlist"
         const val WATCHED_ID = "lumo.watched"
+        const val TOP_RATED_ID = "lumo.toprated"
+        private const val TOP_RATED_MIN = 7.0
+        /** Il 10 del fornitore, quando non conosce il voto, non è un voto. */
+        private const val FILLER_RATING = 10.0
         private const val RECENT_LIMIT = 300
         private val QUALITY_ORDER = listOf(null, "SD", "HD", "FHD", "4K")
 
@@ -113,6 +137,7 @@ class TitleCatalog<T : Title> private constructor(
             watchedName: String = "Visti",
             hideAdult: Boolean = true,
             hideSuperHigh: Boolean = false,
+            topRatedName: String = "I più votati",
         ): TitleCatalog<T> {
             val hidden = if (hideAdult) {
                 categories.filter { ADULT.containsMatchIn(it.name) }.map { it.id }.toSet()
@@ -137,9 +162,10 @@ class TitleCatalog<T : Title> private constructor(
             val used = listed.map { it.categoryId }.toSet()
             return TitleCatalog(
                 categories = listOf(
-                    Category(FAVORITES_ID, "Preferiti"),
-                    Category(WATCHLIST_ID, "Da vedere"),
                     Category(RECENT_ID, recentName),
+                    Category(TOP_RATED_ID, topRatedName),
+                    Category(WATCHLIST_ID, "Da vedere"),
+                    Category(FAVORITES_ID, "Preferiti"),
                     Category(WATCHED_ID, watchedName),
                     Category(ALL_ID, allName),
                 ) +
