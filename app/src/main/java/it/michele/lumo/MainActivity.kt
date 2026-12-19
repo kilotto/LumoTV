@@ -336,8 +336,8 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(home.credentials, live.catalog, movies.catalog, series.catalog) {
                 searchViewModel.setCatalogs(home.credentials, live.catalog, movies.catalog, series.catalog)
             }
-            val rows = remember(search.results, movies.progress, library) {
-                val cards = HomeCards(movies.catalog, movies.progress, series.catalog, actions, opener)
+            val rows = remember(search.results, movies.progress, library, movies.newSince) {
+                val cards = HomeCards(movies.catalog, movies.progress, series.catalog, actions, opener, movies.newSince)
                 searchRows(search.results, cards)
             }
             SearchScreen(
@@ -367,7 +367,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(library) { if (movies.suggested.isEmpty()) moviesViewModel.refreshSuggestions(library) }
             val now = rememberNow()
             val rows = remember(
-                live.catalog, movies.catalog, movies.progress, movies.suggested, series.catalog, library, now,
+                live.catalog, movies.catalog, movies.progress, movies.suggested, series.catalog, library, now, movies.newSince,
             ) {
                 homeRows(
                     live = live.catalog,
@@ -388,6 +388,7 @@ class MainActivity : ComponentActivity() {
                     suggested = movies.suggested,
                     dismiss = { libraryViewModel.dismiss(Saved(SavedKind.MOVIE, it)) },
                     now = now,
+                    newSince = movies.newSince,
                 )
             }
             val error = live.error ?: movies.error ?: series.error

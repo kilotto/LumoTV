@@ -13,6 +13,8 @@ import it.michele.lumo.data.library.SavedKind
 import it.michele.lumo.data.library.SavedList
 import it.michele.lumo.data.library.WatchProgress
 import it.michele.lumo.data.library.WatchStore
+import it.michele.lumo.data.catalog.Newness
+import it.michele.lumo.data.catalog.NewnessStore
 import it.michele.lumo.data.recommend.Recommendations
 import it.michele.lumo.data.xtream.Category
 import it.michele.lumo.data.xtream.Movie
@@ -57,11 +59,16 @@ data class MoviesState(
     val qualities: Map<Int, String> = emptyMap(),
     /** "Suggeriti per te" nella Home. */
     val suggested: List<Int> = emptyList(),
+    /** I film aggiunti dopo questo momento (secondi Unix) hanno il segno «nuovo». */
+    val newSince: Long = Long.MAX_VALUE,
 )
 
 class MoviesViewModel(application: Application) : AndroidViewModel(application) {
     private val client = XtreamClient()
     private val store = WatchStore(application)
+    private val newness = NewnessStore(application)
+    /** Visto «Aggiunti di recente» in questa visita: l'ultima visita si aggiorna uscendo da Film. */
+    private var sawRecent = false
     private val preferences = application.getSharedPreferences("movies", Context.MODE_PRIVATE)
     private var credentials: XtreamCredentials? = null
     private var job: Job? = null
@@ -87,6 +94,20 @@ class MoviesViewModel(application: Application) : AndroidViewModel(application) 
         )
         reload()
         return job
+    }
+
+    private fun now() = System.currentTimeMillis() / 1000
+
+    /** La griglia di «Aggiunti di recente» è a schermo. */
+    fun sawRecent() { sawRecent = true }
+
+    /** Si esce da Film: se si sono viste le novità, si ricorda quando. */
+    fun leaveMovies() {
+        val account = credentials ?: return
+        if (!sawRecent) return
+        sawRecent = false
+        // I segni restano: spariranno quando arriva un film aggiunto da ora in poi.
+        newness.markSeen(account, now(), _state.value.newSince)
     }
 
     /** Chiude schede e player rimasti aperti da una visita precedente. */
@@ -140,7 +161,12 @@ class MoviesViewModel(application: Application) : AndroidViewModel(application) 
         if (hide != settings.hideSuperHigh) return
         _state.update { state ->
             val known = catalog.categories.any { it.id == state.categoryId }
-            state.copy(suggested = emptyList(), catalog = catalog, categoryId = if (known) state.categoryId else TitleCatalog.RECENT_ID)
+            val account = credentials
+            val since = if (account == null) state.newSince else Newness.since(
+                newness.lastSeen(account), newness.baseline(account),
+                catalog.titlesIn(TitleCatalog.RECENT_ID).firstOrNull()?.added ?: 0L, now(),
+            )
+            state.copy(newSince = since, suggested = emptyList(), catalog = catalog, categoryId = if (known) state.categoryId else TitleCatalog.RECENT_ID)
         }
     }
 

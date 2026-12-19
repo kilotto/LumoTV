@@ -418,7 +418,18 @@ private fun Cell(title: String, focused: Boolean, past: Boolean, replay: Boolean
 @Composable
 private fun Details(channel: Channel, row: GuideRow?, programme: Programme?, now: Long, modifier: Modifier) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            when {
+                programme != null -> programme.title
+                row is GuideRow.Failed -> row.error.title
+                row == null -> "Carico la guida…"
+                else -> "Guida non disponibile"
+            },
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
         val minutesLeft = programme?.takeIf { it.isNow(now) }?.let { "restano ${(it.stop - now + 59) / 60} min" }
         Text(
             listOfNotNull(
@@ -429,17 +440,6 @@ private fun Details(channel: Channel, row: GuideRow?, programme: Programme?, now
             style = MaterialTheme.typography.labelLarge,
             color = muted,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            when {
-                programme != null -> programme.title
-                row is GuideRow.Failed -> row.error.title
-                row == null -> "Carico la guida…"
-                else -> "Guida non disponibile"
-            },
-            style = MaterialTheme.typography.titleLarge,
-            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         if (programme != null && programme.isNow(now)) {

@@ -2,7 +2,10 @@ package it.michele.lumo.ui.posters
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.staticCompositionLocalOf
+import it.michele.lumo.data.catalog.Newness
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Path
@@ -38,6 +41,9 @@ import it.michele.lumo.data.xtream.Title
 import it.michele.lumo.ui.components.ProgressLine
 import java.util.Locale
 
+/** Da quando un film è «nuovo» (secondi Unix); 0 = nessun segno. Lo fornisce la sezione Film. */
+val LocalNewSince = staticCompositionLocalOf { Long.MAX_VALUE }
+
 /** Locandina con titolo. */
 @Composable
 fun PosterCard(
@@ -53,6 +59,7 @@ fun PosterCard(
     mark: SavedList? = null,
 ) {
     PosterTile(
+        isNew = Newness.isNew(item, LocalNewSince.current),
         name = item.name,
         image = item.icon,
         onClick = onClick,
@@ -86,6 +93,8 @@ fun PosterTile(
     captionStyle: TextStyle = MaterialTheme.typography.labelSmall,
     captionGap: Dp = 8.dp,
     onLongClick: (() -> Unit)? = null,
+    /** Segno «nuovo» davanti al titolo. */
+    isNew: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(8.dp)
@@ -131,13 +140,17 @@ fun PosterTile(
                 PosterOverlays(quality, rating, mark, progress)
             }
         }
-        Text(
-            name,
-            modifier = Modifier.padding(top = captionGap),
-            style = captionStyle,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(Modifier.padding(top = captionGap), verticalAlignment = Alignment.CenterVertically) {
+            if (isNew) {
+                Box(Modifier.padding(end = 6.dp).size(9.dp).background(NEW_DOT, CircleShape))
+            }
+            Text(
+                name,
+                style = captionStyle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         if (subtitle != null) {
             Text(
                 subtitle,
@@ -151,6 +164,9 @@ fun PosterTile(
 }
 
 private const val WATCHED_ALPHA = 0.65f
+
+/** Ambra tenue del segno «nuovo»: caldo ma meno vivo dell'arancio della versione Dev. */
+private val NEW_DOT = Color(0xFFE0A458)
 
 /** Qualità, segno, voto e avanzamento sopra l'immagine di un riquadro. */
 @Composable
