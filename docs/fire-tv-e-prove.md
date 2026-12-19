@@ -16,3 +16,7 @@
 ## Prove
 
 Dal 16/12/2026 tutte le prove precedenti sono considerate fatte. Eventuali errori li segnala l'utente: non rifare l'elenco delle prove.
+
+## Lumo Dev (build debug)
+- La build debug è `it.michele.lumo.debug`, nome «Lumo Dev», icona e banner arancio (`app/src/debug/res/`). Convive con la release firmata sulla stessa Fire TV: servono due login separati e va usata una sola app alla volta (una connessione simultanea).
+- La release non cambia: icona e banner veri restano in `src/main/res`.

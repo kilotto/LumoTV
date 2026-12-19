@@ -42,6 +42,10 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // Convive con la release firmata sulla stessa Fire TV (nome "Lumo Dev" in src/debug).
+            applicationIdSuffix = ".debug"
+        }
         release {
             signingConfigs.findByName("lumo")?.let { signingConfig = it }
             optimization {
