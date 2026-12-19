@@ -439,8 +439,8 @@ private fun Header(
                 IconAction(R.drawable.ic_replay, "Dall'inizio", { onPlay(resume.episode, true, false) })
             }
             info?.trailer?.let { TrailerButton(it, compact = true) }
-            FavoriteButton(actions.isFavorite(saved), compact = true) { actions.toggleFavorite(saved) }
             WatchlistButton(actions.inWatchlist(saved), compact = true) { actions.toggleWatchlist(saved) }
+            FavoriteButton(actions.isFavorite(saved), compact = true) { actions.toggleFavorite(saved) }
         }
     }
 }

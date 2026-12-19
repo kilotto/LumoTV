@@ -3,6 +3,9 @@
 Una sezione per release, la più recente in alto. Date e commit di codice sono quelli di `git log`.
 Si aggiorna a ogni release, insieme alla riga in `docs/distribuzione.md`.
 
+## In arrivo (non ancora rilasciato)
+- Film e Serie: nel menu e nei pulsanti delle schede «Da vedere» viene prima di «Preferiti»
+
 ## 1.2.3 (codice 7), 19/12/2026
 Commit `770c7c3`
 - Home: «Adesso in TV» più basso (riquadro 280×92, logo quadrato a sinistra, titolo in alto, barra di avanzamento in basso)

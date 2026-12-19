@@ -44,12 +44,12 @@ class SavedActions(
             if (inWatchlist(item)) "Rimuovi da Da vedere" else "Aggiungi a Da vedere",
             removes = removes(library.toggleWatchlist(item)),
         ) { toggleWatchlist(item) }
-        if (item.kind == SavedKind.SERIES) return listOf(favorite, watchlist)
+        if (item.kind == SavedKind.SERIES) return listOf(watchlist, favorite)
         val seen = item in library.watched
         val watched = Option(
             if (seen) "Segna come non visto" else "Segna come visto",
             removes = removes(library.setWatched(item, !seen)),
         ) { setWatched(item, !seen) }
-        return listOf(favorite, watchlist, watched)
+        return listOf(watchlist, favorite, watched)
     }
 }

@@ -162,8 +162,8 @@ fun MovieDetailScreen(
                         LumoButton("Riproduci", { onPlay(true) }, Modifier.focusRequester(playFocus), R.drawable.ic_play)
                     }
                     info?.trailer?.let { TrailerButton(it) }
-                    FavoriteButton(actions.isFavorite(saved)) { actions.toggleFavorite(saved) }
                     WatchlistButton(actions.inWatchlist(saved)) { actions.toggleWatchlist(saved) }
+                    FavoriteButton(actions.isFavorite(saved)) { actions.toggleFavorite(saved) }
                     if (detail.error != null) {
                         LumoButton("Ricarica dettagli", {
                             // Il pulsante sparisce: il focus passa prima a Riproduci.
