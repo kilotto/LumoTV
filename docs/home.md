@@ -37,3 +37,11 @@
 
 - Uscita: Indietro dalla Home (con il focus sulle tessere) apre «Vuoi davvero uscire dall'app?» con No (focus iniziale) e «Sì, esci»; Indietro chiude il dialogo
 - Segno «nuovo»: pallino ambra tenue (E0A458) davanti al titolo, sotto la locandina (niente tag sull'immagine, che resta libera per qualità e voto). Vale per i film aggiunti dopo l'ultima visita a Film > «Aggiunti di recente», al massimo 14 giorni (prima volta: 3 giorni). L'ultima visita si salva uscendo da Film (dispositivo e account, `NewnessStore`); i segni restano finché non arriva un film aggiunto dopo la visita, allora restano solo i nuovi arrivi. Non sulle serie: la loro data è l'ultimo aggiornamento. Misure del 19/12/2026: circa 5-9 film al giorno (9 in 24 ore, 16 in 3 giorni, 33 in 7), tutti con data
+
+## Avvio e cataloghi su disco (19/12/2026)
+- `data/xtream/CatalogCache`: Live, Film e Serie già decodificati (formato binario compatto con numero di versione, in `noBackupFilesDir/catalogs`, nome = impronta di server e utente). Validi 6 ore; se il server non risponde si usa la copia anche vecchia; «Aggiorna» forza il riscaricamento; il logout li cancella. **Se cambia un campo di `Channel`, `Movie`, `Series` o `Category`, alzare `VERSION` in `CatalogCache`.**
+- Le tre copie si leggono insieme (`LoadCatalogs`); le richieste al server restano una alla volta (`XtreamClient.networkLock`).
+- Costruzione dei cataloghi sempre fuori dal thread dell'interfaccia. `MovieTitles.clean` e `SuperHighQuality` sono scritti a mano (niente regex per titolo): i test `FastTextTest` li confrontano con le versioni a regex.
+- Misure sulla Fire TV (release): avvio completo da circa 17 s a circa 4 s, 0 MB scaricati dal secondo avvio. Prima di ottimizzare si misura: log temporanei nel tag `Lumo` (R8 toglie `Log.d`: usare `Log.w`), poi si tolgono.
+- Idee non fatte: salvare il catalogo già costruito, ridimensionare le locandine (memoria 170-240 MB, 46-82 MB di bitmap).
+
