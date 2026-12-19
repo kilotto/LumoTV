@@ -4,7 +4,22 @@ import it.michele.lumo.data.xtream.Category
 import it.michele.lumo.data.xtream.Channel
 
 /** Nomi di categorie e titoli per adulti. */
-internal val ADULT = Regex("xxx|adult|porn|18\\s*\\+|\\+\\s*18", RegexOption.IGNORE_CASE)
+internal object ADULT {
+    private val regex = Regex("xxx|adult|porn|18\\s*\\+|\\+\\s*18", RegexOption.IGNORE_CASE)
+
+    /**
+     * Stesso risultato di `regex.containsMatchIn(text)`, ma la regex serve solo se c'è un indizio:
+     * su decine di migliaia di titoli (Fire TV) la regex per ogni nome era un terzo della costruzione del catalogo.
+     */
+    fun containsMatchIn(text: CharSequence): Boolean {
+        if (text.contains("xxx", ignoreCase = true) || text.contains("adult", ignoreCase = true) ||
+            text.contains("porn", ignoreCase = true)
+        ) {
+            return true
+        }
+        return '+' in text && regex.containsMatchIn(text)
+    }
+}
 
 /**
  * Categorie e canali da mostrare. Le prime due sono sempre "Preferiti" e "Tutti i canali".

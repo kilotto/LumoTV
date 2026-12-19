@@ -1,6 +1,10 @@
 package it.michele.lumo.data.xtream
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -8,6 +12,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
+import java.io.InputStream
 import java.io.InterruptedIOException
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
@@ -19,7 +24,13 @@ import kotlin.coroutines.resumeWithException
 class XtreamClient(
     private val http: OkHttpClient = defaultHttp(),
     private val nowSeconds: () -> Long = { System.currentTimeMillis() / 1000 },
+    private val cache: CatalogCache? = null,
 ) {
+    /** C'è una copia salvata del catalogo [name] ("live", "movies", "series"). */
+    fun hasCached(credentials: XtreamCredentials, name: String): Boolean =
+        cache?.has(credentials, "${name}_streams") == true
+
+
     /** Controlla le credenziali. Lancia [XtreamError] se qualcosa non va. */
     suspend fun authenticate(credentials: XtreamCredentials): AccountInfo =
         fetch(request(credentials, action = null)) { response ->
@@ -29,40 +40,57 @@ class XtreamClient(
             AccountParser.parse(source.buffer.readUtf8(), nowSeconds())
         }
 
-    suspend fun liveCategories(credentials: XtreamCredentials): List<Category> =
-        fetch(request(credentials, "get_live_categories")) {
-            LiveParser.categories(it.body.byteStream())
+    /**
+     * I sei elenchi dei cataloghi passano dalla copia su disco: se è recente non si chiede nulla al server,
+     * se [force] o è vecchia si riscarica, e se il server non risponde si usa la copia, anche vecchia.
+     */
+    private suspend fun <T> catalog(
+        credentials: XtreamCredentials,
+        name: String,
+        action: String,
+        force: Boolean,
+        codec: CatalogCodec<T>,
+        parse: (InputStream) -> T,
+    ): T {
+        val cache = cache ?: return fetch(request(credentials, action)) { parse(it.body.byteStream()) }
+        // Leggere la copia non deve mai avvenire sul thread dell'interfaccia.
+        suspend fun saved(): T? = withContext(Dispatchers.IO) { cache.read(credentials, name, codec) }
+        if (!force && cache.isFresh(credentials, name)) saved()?.let { return it }
+        try {
+            // Una richiesta di catalogo alla volta in tutta l'app, anche se le copie si leggono insieme.
+            return networkLock.withLock {
+                fetch(request(credentials, action)) { response ->
+                    parse(response.body.byteStream()).also { cache.store(credentials, name, it, codec) }
+                }
+            }
+        } catch (e: XtreamError) {
+            saved()?.let { return it }
+            throw e
         }
+    }
 
-    suspend fun liveChannels(credentials: XtreamCredentials): List<Channel> =
-        fetch(request(credentials, "get_live_streams")) {
-            LiveParser.channels(it.body.byteStream())
-        }
+    suspend fun liveCategories(credentials: XtreamCredentials, force: Boolean = false): List<Category> =
+        catalog(credentials, "live_categories", "get_live_categories", force, CatalogCodecs.categories, LiveParser::categories)
 
-    suspend fun movieCategories(credentials: XtreamCredentials): List<Category> =
-        fetch(request(credentials, "get_vod_categories")) {
-            LiveParser.categories(it.body.byteStream())
-        }
+    suspend fun liveChannels(credentials: XtreamCredentials, force: Boolean = false): List<Channel> =
+        catalog(credentials, "live_streams", "get_live_streams", force, CatalogCodecs.channels, LiveParser::channels)
 
-    suspend fun movies(credentials: XtreamCredentials): List<Movie> =
-        fetch(request(credentials, "get_vod_streams")) {
-            VodParser.movies(it.body.byteStream())
-        }
+    suspend fun movieCategories(credentials: XtreamCredentials, force: Boolean = false): List<Category> =
+        catalog(credentials, "movies_categories", "get_vod_categories", force, CatalogCodecs.categories, LiveParser::categories)
+
+    suspend fun movies(credentials: XtreamCredentials, force: Boolean = false): List<Movie> =
+        catalog(credentials, "movies_streams", "get_vod_streams", force, CatalogCodecs.movies, VodParser::movies)
 
     suspend fun movieInfo(credentials: XtreamCredentials, movieId: Int): MovieInfo =
         fetch(request(credentials, "get_vod_info", "vod_id" to "$movieId")) {
             VodParser.info(it.body.string())
         }
 
-    suspend fun seriesCategories(credentials: XtreamCredentials): List<Category> =
-        fetch(request(credentials, "get_series_categories")) {
-            LiveParser.categories(it.body.byteStream())
-        }
+    suspend fun seriesCategories(credentials: XtreamCredentials, force: Boolean = false): List<Category> =
+        catalog(credentials, "series_categories", "get_series_categories", force, CatalogCodecs.categories, LiveParser::categories)
 
-    suspend fun series(credentials: XtreamCredentials): List<Series> =
-        fetch(request(credentials, "get_series")) {
-            SeriesParser.series(it.body.byteStream())
-        }
+    suspend fun series(credentials: XtreamCredentials, force: Boolean = false): List<Series> =
+        catalog(credentials, "series_streams", "get_series", force, CatalogCodecs.series, SeriesParser::series)
 
     suspend fun seriesInfo(credentials: XtreamCredentials, seriesId: Int): SeriesInfo =
         fetch(request(credentials, "get_series_info", "series_id" to "$seriesId")) {
@@ -139,6 +167,7 @@ class XtreamClient(
     }
 
     companion object {
+        private val networkLock = Mutex()
         const val USER_AGENT = "Lumo/1.0"
         private const val MAX_AUTH_BYTES = 1_000_000L
 

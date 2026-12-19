@@ -20,6 +20,7 @@ import it.michele.lumo.data.xtream.Category
 import it.michele.lumo.data.xtream.Movie
 import it.michele.lumo.data.xtream.MovieInfo
 import it.michele.lumo.data.xtream.Trailer
+import it.michele.lumo.data.xtream.CatalogCache
 import it.michele.lumo.data.xtream.XtreamClient
 import it.michele.lumo.data.xtream.XtreamCredentials
 import it.michele.lumo.data.xtream.XtreamError
@@ -64,7 +65,7 @@ data class MoviesState(
 )
 
 class MoviesViewModel(application: Application) : AndroidViewModel(application) {
-    private val client = XtreamClient()
+    private val client = XtreamClient(cache = CatalogCache(application))
     private val store = WatchStore(application)
     private val newness = NewnessStore(application)
     /** Visto «Aggiunti di recente» in questa visita: l'ultima visita si aggiorna uscendo da Film. */
@@ -116,7 +117,8 @@ class MoviesViewModel(application: Application) : AndroidViewModel(application) 
         _state.update { it.copy(details = emptyList(), playing = null) }
     }
 
-    fun reload() {
+    /** [force]: si riscarica dal server anche se la copia salvata è recente. */
+    fun reload(force: Boolean = false) {
         val account = credentials ?: return
         job?.cancel()
         rebuildJob?.cancel()
@@ -124,10 +126,10 @@ class MoviesViewModel(application: Application) : AndroidViewModel(application) 
         _state.update { it.copy(catalog = null, error = null, details = emptyList(), playing = null) }
         job = viewModelScope.launch {
             try {
-                if (!getApplication<Application>().isOnline()) throw XtreamError.NoNetwork
+                if (!getApplication<Application>().isOnline() && !client.hasCached(account, "movies")) throw XtreamError.NoNetwork
                 // Una richiesta alla volta: alcuni server non ne gradiscono due insieme.
-                val categories = client.movieCategories(account)
-                source = categories to client.movies(account)
+                val categories = client.movieCategories(account, force)
+                source = categories to client.movies(account, force)
                 buildCatalog()
             } catch (e: XtreamError) {
                 _state.update { it.copy(error = e) }

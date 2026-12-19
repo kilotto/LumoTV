@@ -12,9 +12,11 @@ import it.michele.lumo.data.isOnline
 import it.michele.lumo.data.xtream.Category
 import it.michele.lumo.data.xtream.Channel
 import it.michele.lumo.data.xtream.Programme
+import it.michele.lumo.data.xtream.CatalogCache
 import it.michele.lumo.data.xtream.XtreamClient
 import it.michele.lumo.data.xtream.XtreamCredentials
 import it.michele.lumo.data.xtream.XtreamError
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +25,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 data class LiveState(
     val catalog: LiveCatalog? = null,
@@ -77,11 +80,12 @@ sealed interface GuideRow {
 data class ReplayState(val channel: Channel, val programme: Programme, val startMillis: Long = 0)
 
 class LiveViewModel(application: Application) : AndroidViewModel(application) {
-    private val client = XtreamClient()
+    private val client = XtreamClient(cache = CatalogCache(application))
     private val preferences = application.getSharedPreferences("live", Context.MODE_PRIVATE)
     private val settings = DeviceSettings(application)
     private var credentials: XtreamCredentials? = null
     private var job: Job? = null
+    private var rebuildJob: Job? = null
     /** Guide complete già scaricate, con l'ora: riaprendo la griglia non si richiedono. */
     private val guideCache = mutableMapOf<Int, Pair<Long, List<Programme>>>()
     /** La guida chiede una cosa alla volta, come il catalogo. */
@@ -152,17 +156,18 @@ class LiveViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(epg = emptyMap()) }
     }
 
-    fun reload() {
+    /** [force]: si riscarica dal server anche se la copia salvata è recente. */
+    fun reload(force: Boolean = false) {
         val account = credentials ?: return
         job?.cancel()
         source = null
         _state.update { it.copy(catalog = null, error = null, playing = null, fullscreen = false, guide = null, replay = null) }
         job = viewModelScope.launch {
             try {
-                if (!getApplication<Application>().isOnline()) throw XtreamError.NoNetwork
+                if (!getApplication<Application>().isOnline() && !client.hasCached(account, "live")) throw XtreamError.NoNetwork
                 // Una richiesta alla volta: alcuni server non ne gradiscono due insieme.
-                val categories = client.liveCategories(account)
-                source = categories to client.liveChannels(account)
+                val categories = client.liveCategories(account, force)
+                source = categories to client.liveChannels(account, force)
                 buildCatalog()
             } catch (e: XtreamError) {
                 _state.update { it.copy(error = e) }
@@ -170,12 +175,21 @@ class LiveViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun buildCatalog() {
+    /** Con 10-20mila canali costa quasi un secondo: mai sul thread dell'interfaccia. */
+    private suspend fun buildCatalog() {
         val (categories, channels) = source ?: return
-        _state.update { state ->
-            val catalog = LiveCatalog.build(categories, channels, hideSuperHigh = state.hideSuperHigh)
-            val known = catalog.categories.any { it.id == state.categoryId }
-            state.copy(catalog = catalog, categoryId = if (known) state.categoryId else LiveCatalog.ALL_ID)
+        while (true) {
+            val hide = _state.value.hideSuperHigh
+            val catalog = withContext(Dispatchers.Default) {
+                LiveCatalog.build(categories, channels, hideSuperHigh = hide)
+            }
+            // Impostazione cambiata nel frattempo: si rifà con quella nuova.
+            if (hide != _state.value.hideSuperHigh) continue
+            _state.update { state ->
+                val known = catalog.categories.any { it.id == state.categoryId }
+                state.copy(catalog = catalog, categoryId = if (known) state.categoryId else LiveCatalog.ALL_ID)
+            }
+            return
         }
     }
 
@@ -184,7 +198,10 @@ class LiveViewModel(application: Application) : AndroidViewModel(application) {
         backToList()
         _state.update { it.copy(hideSuperHigh = hide) }
         // Durante lo scaricamento il catalogo si costruirà alla fine, con l'impostazione nuova.
-        if (_state.value.catalog != null) buildCatalog()
+        if (_state.value.catalog != null) {
+            rebuildJob?.cancel()
+            rebuildJob = viewModelScope.launch { buildCatalog() }
+        }
     }
 
     fun selectCategory(id: String) = _state.update { it.copy(categoryId = id) }

@@ -15,6 +15,7 @@ import it.michele.lumo.data.xtream.Category
 import it.michele.lumo.data.xtream.Series
 import it.michele.lumo.data.xtream.Trailer
 import it.michele.lumo.data.xtream.SeriesInfo
+import it.michele.lumo.data.xtream.CatalogCache
 import it.michele.lumo.data.xtream.XtreamClient
 import it.michele.lumo.data.xtream.XtreamCredentials
 import it.michele.lumo.data.xtream.XtreamError
@@ -68,7 +69,7 @@ data class SeriesState(
 }
 
 class SeriesViewModel(application: Application) : AndroidViewModel(application) {
-    private val client = XtreamClient()
+    private val client = XtreamClient(cache = CatalogCache(application))
     private val store = EpisodeStore(application)
     private val preferences = application.getSharedPreferences("series", Context.MODE_PRIVATE)
     private var credentials: XtreamCredentials? = null
@@ -111,7 +112,8 @@ class SeriesViewModel(application: Application) : AndroidViewModel(application) 
         autoPlay = series.id to episodeId
     }
 
-    fun reload() {
+    /** [force]: si riscarica dal server anche se la copia salvata è recente. */
+    fun reload(force: Boolean = false) {
         val account = credentials ?: return
         job?.cancel()
         rebuildJob?.cancel()
@@ -119,10 +121,10 @@ class SeriesViewModel(application: Application) : AndroidViewModel(application) 
         _state.update { it.copy(catalog = null, error = null, details = emptyList(), playing = null) }
         job = viewModelScope.launch {
             try {
-                if (!getApplication<Application>().isOnline()) throw XtreamError.NoNetwork
+                if (!getApplication<Application>().isOnline() && !client.hasCached(account, "series")) throw XtreamError.NoNetwork
                 // Una richiesta alla volta: alcuni server non ne gradiscono due insieme.
-                val categories = client.seriesCategories(account)
-                source = categories to client.series(account)
+                val categories = client.seriesCategories(account, force)
+                source = categories to client.series(account, force)
                 buildCatalog()
             } catch (e: XtreamError) {
                 _state.update { it.copy(error = e) }
