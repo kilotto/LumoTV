@@ -9,6 +9,8 @@ import it.michele.lumo.data.xtream.XtreamCredentials
 import it.michele.lumo.player.movieUrl
 import it.michele.lumo.ui.posters.BrowserTexts
 import it.michele.lumo.ui.posters.PosterBrowser
+import it.michele.lumo.ui.posters.rememberBrowserSearch
+import it.michele.lumo.data.catalog.CatalogSearch
 import it.michele.lumo.ui.video.PlayingVideo
 import it.michele.lumo.ui.video.VideoPlayerScreen
 import it.michele.lumo.data.library.Saved
@@ -35,6 +37,12 @@ fun MoviesArea(
     val categoryState = rememberLazyListState((categoryIndex - 3).coerceAtLeast(0))
     val gridState = rememberLazyGridState()
 
+    // Cerca in tutti i film; il testo resta mentre si guarda una scheda.
+    val search = rememberBrowserSearch(
+        state.catalog,
+        pick = { index, query -> index.search(query, 300).movies },
+        build = { CatalogSearch(emptyList(), it, emptyList()) },
+    )
     val playing = state.playing
     val detail = state.details.lastOrNull()
     when {
@@ -96,6 +104,7 @@ fun MoviesArea(
             watchlist = actions.library.ids(SavedList.WATCHLIST, SavedKind.MOVIE),
             watched = actions.library.ids(SavedList.WATCHED, SavedKind.MOVIE),
             optionsOf = { movie, from -> actions.options(Saved(SavedKind.MOVIE, movie.id), from) },
+            search = search,
         )
     }
 }

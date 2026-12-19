@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -73,6 +74,7 @@ object GuideLayout {
 
 private val channelColumn = 176.dp
 private val rulerHeight = 24.dp
+private val CHIP_BAND = 34.dp
 private val rowHeight = 48.dp
 private val rowSpacing = 4.dp
 private const val ROWS = 6
@@ -245,12 +247,18 @@ fun GuideScreen(
             channel, row, focused, now,
             Modifier
                 .fillMaxWidth()
-                .height(GuideLayout.videoHeight)
+                // Senza video, in fondo alla fascia c'è posto per la categoria.
+                .height(GuideLayout.videoHeight - if (hasVideo) 0.dp else CHIP_BAND)
                 .padding(end = if (hasVideo) GuideLayout.videoWidth + 24.dp else 0.dp),
         )
         if (!hasVideo) {
+            // A sinistra, appena sopra «Oggi»: in alto a destra rischiava di finire fuori schermo.
             categories.firstOrNull { it.id == categoryId }?.let {
-                CategoryChip(it, onChip, Modifier.align(Alignment.TopEnd))
+                CategoryChip(
+                    it,
+                    onChip,
+                    Modifier.align(Alignment.TopStart).offset(y = GuideLayout.videoHeight - CHIP_BAND + 2.dp).widthIn(max = 420.dp),
+                )
             }
         }
         BoxWithConstraints(
@@ -290,7 +298,7 @@ fun GuideScreen(
 /** Una categoria nella colonna a sinistra della guida. */
 data class GuideCategory(val id: String, val name: String, val count: Int)
 
-/** Il nome della categoria in uso, in alto a destra; con il focus (▲ dalla prima riga) OK apre il menu. */
+/** Il nome della categoria in uso, a sinistra sopra «Oggi»; con il focus (▲ dalla prima riga) OK apre il menu. */
 @Composable
 private fun CategoryChip(category: GuideCategory, focused: Boolean, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme

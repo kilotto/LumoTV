@@ -330,6 +330,32 @@ class LiveViewModel(application: Application) : AndroidViewModel(application) {
 
     fun stopReplay() = _state.update { it.copy(replay = null) }
 
+    /** Dopo la fine di un Replay: la puntata successiva della stessa trasmissione, se c'è. */
+    suspend fun nextReplay(replay: ReplayState): Programme? {
+        val account = credentials ?: return null
+        val now = System.currentTimeMillis() / 1000
+        val programmes = cachedGuide(replay.channel.id, now) ?: try {
+            if (!getApplication<Application>().isOnline()) return null
+            val loaded = epgLock.withLock {
+                val full = try {
+                    client.fullEpg(account, replay.channel.id)
+                } catch (e: XtreamError.InvalidResponse) {
+                    emptyList()
+                }
+                full.ifEmpty { client.shortEpg(account, replay.channel.id, limit = 50) }
+            }
+            guideCache[replay.channel.id] = now to loaded
+            loaded
+        } catch (e: XtreamError) {
+            return null
+        }
+        return Guide.nextOfSameShow(replay.channel, programmes, replay.programme, now)
+    }
+
+    /** Il Replay passa al programma successivo (lo stesso canale). */
+    fun continueReplay(programme: Programme) =
+        _state.update { state -> state.replay?.let { state.copy(replay = ReplayState(it.channel, programme)) } ?: state }
+
     private companion object {
         const val KEY_CATEGORY = "category"
         const val KEY_CHANNEL = "channel"

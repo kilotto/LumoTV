@@ -36,4 +36,21 @@ class GuideTest {
         assertFalse(Guide.canReplay(archive, programme(now + 60), now))
         assertFalse(Guide.canReplay(archive.copy(archiveDays = 0), programme(now - day), now))
     }
+
+    @Test fun replay_successivo_solo_se_stessa_trasmissione() {
+        val channel = Channel(1, 1, "Prova", null, "0", archiveDays = 2)
+        val now = 5 * day
+        val a = Programme(now - 4 * 3600, now - 3 * 3600, "MasterChef Italia: puntata 3", "")
+        val b = Programme(now - 3 * 3600, now - 2 * 3600, "MasterChef Italia - puntata 4", "")
+        val c = Programme(now - 2 * 3600, now - 3600, "Tg1", "")
+        val list = listOf(c, a, b)
+        assertEquals(b, Guide.nextOfSameShow(channel, list, a, now))
+        // Il successivo è un altro programma: non si prosegue.
+        assertEquals(null, Guide.nextOfSameShow(channel, list, b, now))
+        // Fuori archivio o senza archivio: niente.
+        assertEquals(null, Guide.nextOfSameShow(channel.copy(archiveDays = 0), list, a, now))
+        // Con un buco di ore non è «subito dopo».
+        val far = Programme(now - 1800, now, "MasterChef Italia", "")
+        assertEquals(null, Guide.nextOfSameShow(channel, listOf(a, far), a, now))
+    }
 }

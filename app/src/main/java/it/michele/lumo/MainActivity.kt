@@ -26,6 +26,7 @@ import it.michele.lumo.ui.library.LibraryViewModel
 import it.michele.lumo.ui.library.SavedActions
 import kotlinx.coroutines.launch
 import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.key
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -405,6 +406,7 @@ class MainActivity : ComponentActivity() {
                     onRefresh = { scope.launch { refreshCatalogs(home.credentials) } },
                     epg = live.epg,
                     loadEpg = liveViewModel::loadNowNext,
+                    onQuit = ::finish,
                 )
                 if (waiting != null) {
                     BackHandler { goHome() }
@@ -471,6 +473,8 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (replay != null) {
+            // Un programma nuovo = schermata nuova: il player precedente viene rilasciato prima.
+            key(replay.channel.id, replay.programme.start) {
             ReplayScreen(
                 credentials = home.credentials,
                 replay = replay,
@@ -481,10 +485,13 @@ class MainActivity : ComponentActivity() {
                     if (back) leave()
                 },
                 onStop = liveViewModel::backToList,
+                findNext = { liveViewModel.nextReplay(replay) },
+                onNext = liveViewModel::continueReplay,
                 onProgress = { position, finished ->
                     libraryViewModel.replayWatched(replay.channel.id, replay.programme, position, finished)
                 },
             )
+            }
         } else {
             LiveArea(
                 credentials = home.credentials,

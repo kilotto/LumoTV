@@ -14,6 +14,8 @@ import it.michele.lumo.data.xtream.XtreamCredentials
 import it.michele.lumo.player.episodeUrl
 import it.michele.lumo.ui.posters.BrowserTexts
 import it.michele.lumo.ui.posters.PosterBrowser
+import it.michele.lumo.ui.posters.rememberBrowserSearch
+import it.michele.lumo.data.catalog.CatalogSearch
 import it.michele.lumo.ui.video.PlayingVideo
 import it.michele.lumo.ui.video.VideoPlayerScreen
 import it.michele.lumo.data.library.Saved
@@ -45,6 +47,12 @@ fun SeriesArea(
     val categoryState = rememberLazyListState((categoryIndex - 3).coerceAtLeast(0))
     val gridState = rememberLazyGridState()
 
+    // Cerca in tutte le serie; il testo resta mentre si guarda una scheda.
+    val search = rememberBrowserSearch(
+        state.catalog,
+        pick = { index, query -> index.search(query, 300).series },
+        build = { CatalogSearch(emptyList(), emptyList(), it) },
+    )
     val playing = state.playing
     val detail = state.details.lastOrNull()
     // Vale anche per le serie finite prima che ci fosse l'elenco: bastano gli episodi e i punti salvati.
@@ -125,6 +133,7 @@ fun SeriesArea(
             watchlist = actions.library.ids(SavedList.WATCHLIST, SavedKind.SERIES),
             watched = actions.library.ids(SavedList.WATCHED, SavedKind.SERIES),
             optionsOf = { series, from -> actions.options(Saved(SavedKind.SERIES, series.id), from) },
+            search = search,
         )
     }
 }

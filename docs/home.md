@@ -34,3 +34,5 @@
 - Tornando alle categorie la griglia ricomincia dal primo elemento
 - Caricamenti: l'eclissi `LumoLoader` come nella versione Apple. Aprendo TV, Film o Serie prima che il catalogo ci sia si resta sulla Home con il riquadro «Carico…» sopra (vale solo Indietro, che annulla). Nella Home il riquadro è al centro finché non ci sono righe, poi diventa una capsula in basso. All'avvio «Connessione in corso…» ha lo stesso riquadro con «Modifica dati»; se la verifica non riesce si va all'account con l'errore
 - I riquadri di caricamento sono opachi al 75% (solo lo sfondo): al 25% la scritta si confondeva con le locandine
+
+- Uscita: Indietro dalla Home (con il focus sulle tessere) apre «Vuoi davvero uscire dall'app?» con No (focus iniziale) e «Sì, esci»; Indietro chiude il dialogo

@@ -77,6 +77,8 @@ fun HomeScreen(
     onRefresh: () -> Unit,
     epg: Map<Int, List<Programme>>,
     loadEpg: suspend (Int) -> Unit,
+    /** Chiude l'app, dopo la conferma. */
+    onQuit: () -> Unit,
 ) {
     val rows = remember(allRows) { scheduleRows(allRows) }
     // Le azioni arrivano dopo un'attesa: serve l'elenco di quel momento.
@@ -89,6 +91,7 @@ fun HomeScreen(
     var target by remember { mutableStateOf(start) }
     var inRows by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf<Pair<HomeSpot, HomeCard>?>(null) }
+    var confirmQuit by remember { mutableStateOf(false) }
     var settled by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -141,6 +144,16 @@ fun HomeScreen(
         settled = true
     }
     BackHandler(enabled = inRows) { focusTiles() }
+    // Indietro dalla Home chiuderebbe l'app: prima si chiede conferma (il focus parte su «No»).
+    BackHandler(enabled = !inRows && menu == null && !confirmQuit) { confirmQuit = true }
+    if (confirmQuit) {
+        OptionsMenu(
+            "Vuoi davvero uscire dall'app?",
+            listOf(Option("No") { }, Option("Sì, esci") { onQuit() }),
+            onChoose = { it.action() },
+            onClose = { confirmQuit = false },
+        )
+    }
 
     menu?.let { (from, card) ->
         OptionsMenu(card.title, card.options, onChoose = { choose(from, it) }, onClose = { menu = null })

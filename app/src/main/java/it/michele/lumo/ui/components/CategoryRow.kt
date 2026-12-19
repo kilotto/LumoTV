@@ -28,7 +28,7 @@ import it.michele.lumo.ui.theme.SelectedOnPanel
 @Composable
 fun CategoryRow(
     name: String,
-    count: Int,
+    count: Int?,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -52,7 +52,9 @@ fun CategoryRow(
                 modifier = Modifier.weight(1f),
             )
             // Il colore è quello della riga, che con il focus diventa scuro.
-            Text("$count", style = MaterialTheme.typography.labelSmall, color = LocalContentColor.current.copy(alpha = 0.7f))
+            if (count != null) {
+                Text("$count", style = MaterialTheme.typography.labelSmall, color = LocalContentColor.current.copy(alpha = 0.7f))
+            }
         }
         if (divider) {
             Box(
