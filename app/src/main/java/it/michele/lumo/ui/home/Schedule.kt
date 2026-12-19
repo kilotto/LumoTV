@@ -242,6 +242,31 @@ private fun Logo(card: HomeCard, modifier: Modifier, padding: Dp) {
     }
 }
 
+/** Altezza comune di Adesso in TV e Continua a guardare; il testo parte alla stessa distanza dal bordo. */
+private val ROW_CARD_HEIGHT = 108.dp
+/** Adesso in TV: logo da 72 dp con 10 dp attorno, nient'altro. */
+private val NOW_CARD_HEIGHT = 92.dp
+private val LOGO_SIZE = 72.dp
+/** Colonna di locandina in Continua a guardare: 10 + logo + 12, come i testi di Adesso in TV. */
+private val LOGO_COLUMN = 94.dp - 10.dp
+
+/** «Adesso in TV» senza canali: un invito, non selezionabile (il focus salta alla riga dopo). */
+@Composable
+fun NowHint(text: String) {
+    Box(
+        Modifier.padding(horizontal = 24.dp, vertical = 10.dp).fillMaxWidth().height(64.dp)
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(10.dp)),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            text,
+            modifier = Modifier.padding(horizontal = 20.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 /** «Adesso in TV»: riquadri grandi con il programma, l'orario e quanto ne è passato. */
 @Composable
 fun NowRow(
@@ -269,13 +294,39 @@ fun NowCard(
     onClick: () -> Unit,
     onMenu: () -> Unit,
     modifier: Modifier = Modifier,
-    width: Dp = 260.dp,
-    height: Dp = 180.dp,
+    width: Dp = 280.dp,
+    height: Dp = NOW_CARD_HEIGHT,
     logoHeight: Dp = 112.dp,
+    /** Logo sopra e testi sotto (la Ricerca, con riquadri stretti); se no logo a sinistra e testi a destra. */
+    stacked: Boolean = false,
 ) {
     val programme = onAir(card, now, epg, loadEpg)
     ScheduleCard(onClick, onMenu, modifier.onMenuKey(onMenu), width = width, height = height) {
-        Column {
+        if (!stacked) {
+            Row(Modifier.fillMaxSize().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Logo(card, Modifier.align(Alignment.CenterVertically).size(LOGO_SIZE), 8.dp)
+                // Titolo e orario in alto, avanzamento in basso (come in Continua a guardare). La barra sta nella
+                // colonna dei testi: non passa sotto il logo.
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            programme?.title ?: card.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            programme?.let { "${card.title}   ${clockTime(it.start)} – ${clockTime(it.stop)}" } ?: "",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (programme != null) ProgressLine(passed(programme, now), Modifier.fillMaxWidth())
+                }
+            }
+        } else Column {
             Logo(card, Modifier.padding(start = 6.dp, top = 6.dp, end = 6.dp).fillMaxWidth().height(logoHeight), 12.dp)
             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
@@ -310,10 +361,10 @@ fun ResumeRow(
         ScheduleCard(
             { onClick(card) }, null,
             cardModifier(card).onMenuKey { onMenu(card) },
-            width = 280.dp, height = 136.dp,
+            width = 280.dp, height = ROW_CARD_HEIGHT,
         ) {
             Row {
-                Box(Modifier.width(92.dp).fillMaxHeight()) {
+                Box(Modifier.width(LOGO_COLUMN).fillMaxHeight()) {
                     if (card.logo) {
                         Logo(card, Modifier.fillMaxSize(), 8.dp)
                     } else {
@@ -321,7 +372,7 @@ fun ResumeRow(
                     }
                     PosterOverlays(card.quality, 0.0, card.mark, null)
                 }
-                Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         if (card.logo) card.title else MovieTitles.split(card.title).first,
                         style = MaterialTheme.typography.titleSmall,
@@ -333,7 +384,7 @@ fun ResumeRow(
                             it,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }

@@ -42,7 +42,8 @@ class TitleCatalog<T : Title> private constructor(
      * quelle con un voto vero. Senza voti veri il titolo non entra. Dal voto più alto, a parità il più recente.
      */
     private val topRated by lazy {
-        listed.groupBy { it.tmdbId?.let { id -> "tmdb:$id" } ?: "${titleOf(it)}|${MovieTitles.year(it.name)}" }
+        listed.filterNot { GERMAN_PREFIX.containsMatchIn(it.name) }
+            .groupBy { it.tmdbId?.let { id -> "tmdb:$id" } ?: "${titleOf(it)}|${MovieTitles.year(it.name)}" }
             .values
             .mapNotNull { group ->
                 val real = group.filter { it.rating > 0.0 && it.rating < FILLER_RATING }
@@ -135,6 +136,8 @@ class TitleCatalog<T : Title> private constructor(
         const val WATCHED_ID = "lumo.watched"
         const val TOP_RATED_ID = "lumo.toprated"
         private const val TOP_RATED_MIN = 7.0
+        /** Prefisso del fornitore per i titoli tedeschi («DE | Titolo»): non interessano nei più votati. */
+        private val GERMAN_PREFIX = Regex("^\\s*DE\\s*[|:\\-–]", RegexOption.IGNORE_CASE)
         /** Il 10 del fornitore, quando non conosce il voto, non è un voto. */
         private const val FILLER_RATING = 10.0
         private const val RECENT_LIMIT = 300

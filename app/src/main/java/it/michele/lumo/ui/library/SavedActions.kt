@@ -36,12 +36,12 @@ class SavedActions(
     fun options(item: Saved, from: SavedList? = null, leaves: (after: Library) -> Boolean = { false }): List<Option> {
         fun removes(after: Library) = from != null && item !in after.list(from) || leaves(after)
         val favorite = Option(
-            if (isFavorite(item)) "Togli dai preferiti" else "Aggiungi ai preferiti",
+            if (isFavorite(item)) "Rimuovi dai preferiti" else "Aggiungi ai preferiti",
             removes = removes(library.toggleFavorite(item)),
         ) { toggleFavorite(item) }
         if (item.kind == SavedKind.CHANNEL) return listOf(favorite)
         val watchlist = Option(
-            if (inWatchlist(item)) "Togli da Da vedere" else "Aggiungi a Da vedere",
+            if (inWatchlist(item)) "Rimuovi da Da vedere" else "Aggiungi a Da vedere",
             removes = removes(library.toggleWatchlist(item)),
         ) { toggleWatchlist(item) }
         if (item.kind == SavedKind.SERIES) return listOf(favorite, watchlist)

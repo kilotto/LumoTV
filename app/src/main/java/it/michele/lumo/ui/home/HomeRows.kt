@@ -41,7 +41,14 @@ data class HomeCard(
 )
 
 /** [wide]: riquadri orizzontali, per i canali. */
-data class HomeRow(val id: String, val title: String, val cards: List<HomeCard>, val wide: Boolean = false)
+data class HomeRow(
+    val id: String,
+    val title: String,
+    val cards: List<HomeCard>,
+    val wide: Boolean = false,
+    /** Riga senza riquadri: al loro posto un invito, non selezionabile. */
+    val hint: String? = null,
+)
 
 /** Cosa succede scegliendo un riquadro. */
 interface HomeOpen {
@@ -118,7 +125,7 @@ fun homeRows(
     series: TitleCatalog<Series>?,
     actions: SavedActions,
     open: HomeOpen,
-    /** Toglie da Continua a guardare e azzera il punto raggiunto. */
+    /** Rimuove da Continua a guardare e azzera il punto raggiunto. */
     remove: (Continuing) -> Unit,
     /** Film di "Suggeriti per te". */
     suggested: List<Int>,
@@ -133,7 +140,7 @@ fun homeRows(
 
     fun continueCard(entry: Continuing): HomeCard? {
         val progress = WatchProgress(entry.positionMillis, entry.durationMillis).takeIf { it.resumable }
-        val drop = Option("Togli da Continua a guardare", removes = true) { remove(entry) }
+        val drop = Option("Rimuovi da Continua a guardare", removes = true) { remove(entry) }
         return when (entry) {
             is Continuing.Film -> movies?.title(entry.movieId)?.let { movie ->
                 cards.movie(movie).copy(
@@ -239,9 +246,17 @@ fun scheduleRows(rows: List<HomeRow>): List<HomeRow> {
     val channels = listOf("recent", "channels")
     val cards = channels.flatMap { id -> rows.firstOrNull { it.id == id }?.cards.orEmpty() }.distinctBy { it.key }
     // Un nome di riga fisso: il riquadro si ritrova anche quando nasce la prima riga dei recenti.
-    val now = HomeRow("now", "Adesso in TV", cards, wide = true).takeIf { cards.isNotEmpty() }
-    return listOfNotNull(now) + rows.filter { it.id !in channels }
+    val rest = rows.filter { it.id !in channels }
+    // Senza canali la riga resta, con l'invito: così si capisce da dove nasce. Non da sola, durante i caricamenti.
+    val now = when {
+        cards.isNotEmpty() -> HomeRow("now", "Adesso in TV", cards, wide = true)
+        rest.isNotEmpty() -> HomeRow("now", "Adesso in TV", emptyList(), wide = true, hint = NOW_HINT)
+        else -> null
+    }
+    return listOfNotNull(now) + rest
 }
+
+const val NOW_HINT = "Aggiungi canali ai preferiti per vederli qui"
 
 private const val NEW_LIMIT = 20
 private const val SECONDS_PER_DAY = 86_400L

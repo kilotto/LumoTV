@@ -228,7 +228,7 @@ fun SearchScreen(
                                             onClick = { open(card) },
                                             onMenu = { menu = card },
                                             modifier = edge(index, card),
-                                            width = 200.dp, height = 142.dp, logoHeight = 76.dp,
+                                            width = 200.dp, height = 142.dp, logoHeight = 76.dp, stacked = true,
                                         )
                                     }
                                 }

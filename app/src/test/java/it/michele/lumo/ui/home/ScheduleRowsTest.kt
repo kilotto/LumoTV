@@ -29,6 +29,14 @@ class ScheduleRowsTest {
     @Test
     fun `senza canali l'ordine resta`() {
         val result = scheduleRows(listOf(row("continue", "m1"), row("new-movies", "m2")))
-        assertEquals(listOf("continue", "new-movies"), result.map { it.id })
+        assertEquals(listOf("now", "continue", "new-movies"), result.map { it.id })
+    }
+
+    @Test
+    fun `senza canali compare l'invito, ma non da solo`() {
+        val result = scheduleRows(listOf(row("continue", "m1")))
+        assertEquals(listOf("now", "continue"), result.map { it.id })
+        assertEquals(NOW_HINT, result.first().hint)
+        assertEquals(emptyList<HomeRow>(), scheduleRows(emptyList()))
     }
 }

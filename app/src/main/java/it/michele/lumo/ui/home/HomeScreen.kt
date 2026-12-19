@@ -230,6 +230,7 @@ fun HomeScreen(
                     }
                     when {
                         // La guida si chiede subito, senza aspettare i cataloghi di film e serie.
+                        row.hint != null -> NowHint(row.hint)
                         row.wide -> NowRow(row, state, now, epg, loadEpg, choose, openMenu, cardModifier)
                         row.id == "continue" -> ResumeRow(row, state, choose, openMenu, cardModifier)
                         else -> CardRow(

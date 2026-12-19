@@ -21,6 +21,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -116,15 +120,19 @@ fun PosterTile(
             ),
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                // Sotto l'immagine: si vede se la locandina manca o non si carica.
-                Text(
-                    name,
-                    modifier = Modifier.padding(8.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                    textAlign = TextAlign.Center,
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                // Il titolo al posto della locandina c'è solo se manca o non si carica: se no, con
+                // l'immagine attenuata (titoli visti) si vedrebbe attraverso.
+                var failed by remember(image) { mutableStateOf(false) }
+                if (image == null || failed) {
+                    Text(
+                        name,
+                        modifier = Modifier.padding(8.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        textAlign = TextAlign.Center,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 if (image != null && logo) {
                     // Fondo chiaro e pieno: copre la scritta e fa vedere i loghi scuri.
                     Box(Modifier.fillMaxSize().background(colors.surface).background(Color(0x33FFFFFF)))
@@ -135,6 +143,7 @@ fun PosterTile(
                         image, null,
                         Modifier.fillMaxSize().alpha(if (progress?.finished == true) WATCHED_ALPHA else 1f),
                         contentScale = ContentScale.Crop,
+                        onError = { failed = true },
                     )
                 }
                 PosterOverlays(quality, rating, mark, progress)
