@@ -35,3 +35,4 @@ Controllo installazioni con approvazione, aggiunto con un aggiornamento normale:
 - **Fatto 19/12/2026**: release v1.2 (codice 4) pubblicata (categoria «I più votati» in Film e Serie, nuovo ordine delle categorie). Il commit di codice è `60e5de2`.
 - **Fatto 19/12/2026**: release v1.2.1 (codice 5) pubblicata (avvio molto più veloce: cataloghi salvati su disco, vedi `docs/home.md`). Il commit di codice è `0132515`. Regola: più release nello stesso giorno incrementano il terzo livello (1.2.1, 1.2.2…).
 - **Fatto 19/12/2026**: release v1.2.2 (codice 6) pubblicata (Film più veloci da costruire, Home senza Film e Serie preferiti). Il commit di codice è `0166ce7`.
+- **Fatto 19/12/2026**: release v1.2.3 (codice 7) pubblicata (Home più compatta, invito in «Adesso in TV», «Rimuovi», più votati senza «DE», locandine pulite). Il commit di codice è `770c7c3`.
