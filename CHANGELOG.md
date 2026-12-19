@@ -3,7 +3,8 @@
 Una sezione per release, la più recente in alto. Date e commit di codice sono quelli di `git log`.
 Si aggiorna a ogni release, insieme alla riga in `docs/distribuzione.md`.
 
-## In arrivo (non ancora rilasciato)
+## 1.2.4 (codice 8), 19/12/2026
+Commit `fd6473f`
 - Aggiornamento obbligatorio: se la versione nuova è stata pubblicata da più di 7 giorni, la schermata di aggiornamento non si può rimandare («Aggiorna ora» oppure «Esci da Lumo»). `versione.json` ora contiene la data di pubblicazione (`published`), quindi vale dalla prima release che la include
 - Film e Serie: nel menu e nei pulsanti delle schede «Da vedere» viene prima di «Preferiti»
 
