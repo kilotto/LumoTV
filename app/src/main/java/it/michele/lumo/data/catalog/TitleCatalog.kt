@@ -19,14 +19,19 @@ class TitleCatalog<T : Title> private constructor(
 ) {
     private val byId = all.associateBy { it.id }
     private val byCategory = listed.groupBy { it.categoryId }
-    private val titles = all.associate { it.id to MovieTitles.clean(it.name) }
-    private val byTitle = listed.groupBy { titles.getValue(it.id) }
+    /**
+     * Titolo per i confronti, calcolato solo per chi serve: pulirli tutti (decine di migliaia) era un terzo
+     * della costruzione, e all'avvio servono solo i più recenti.
+     */
+    private val titles = java.util.concurrent.ConcurrentHashMap<Int, String>()
+    private fun titleOf(item: T): String = titles.getOrPut(item.id) { MovieTitles.clean(item.name) }
+    private val byTitle by lazy { listed.groupBy { titleOf(it) } }
     private val collections by lazy { all.associate { it.id to MovieTitles.collection(it.name) } }
     private val categoryNames = categories.associate { it.id to it.name }
 
     /** Una sola versione per titolo. */
     private val recent = listed.asSequence()
-        .distinctBy { titles.getValue(it.id).ifEmpty { it.name } }
+        .distinctBy { titleOf(it).ifEmpty { it.name } }
         .take(RECENT_LIMIT)
         .toList()
 
@@ -37,7 +42,7 @@ class TitleCatalog<T : Title> private constructor(
      * quelle con un voto vero. Senza voti veri il titolo non entra. Dal voto più alto, a parità il più recente.
      */
     private val topRated by lazy {
-        listed.groupBy { it.tmdbId?.let { id -> "tmdb:$id" } ?: "${titles.getValue(it.id)}|${MovieTitles.year(it.name)}" }
+        listed.groupBy { it.tmdbId?.let { id -> "tmdb:$id" } ?: "${titleOf(it)}|${MovieTitles.year(it.name)}" }
             .values
             .mapNotNull { group ->
                 val real = group.filter { it.rating > 0.0 && it.rating < FILLER_RATING }
@@ -45,7 +50,7 @@ class TitleCatalog<T : Title> private constructor(
                 // maxByOrNull tiene il primo a parità, cioè il più recente.
                 real.maxByOrNull { QUALITY_ORDER.indexOf(quality(it)) }
             }
-            .distinctBy { titles.getValue(it.id).ifEmpty { it.name } }
+            .distinctBy { titleOf(it).ifEmpty { it.name } }
             .sortedByDescending { it.rating }
     }
 
@@ -57,6 +62,12 @@ class TitleCatalog<T : Title> private constructor(
     }
 
     fun title(id: Int): T? = byId[id]
+
+    /** Prepara in anticipo ciò che altrimenti si calcola alla prima richiesta: da chiamare fuori dal thread principale. */
+    fun warmUp() {
+        topRated
+        byTitle
+    }
 
     val isEmpty: Boolean get() = all.isEmpty()
 
@@ -107,9 +118,9 @@ class TitleCatalog<T : Title> private constructor(
         return scored.sortedByDescending { it.second }
             .asSequence()
             .map { it.first }
-            .filter { titles.getValue(it.id) != titles[movie.id] }
+            .filter { titleOf(it) != byId[movie.id]?.let(::titleOf) }
             .filter { movie.tmdbId == null || it.tmdbId != movie.tmdbId }
-            .distinctBy { titles.getValue(it.id) }
+            .distinctBy { titleOf(it) }
             // Lo stesso film con due titoli diversi (italiano e originale) ha lo stesso codice TMDB.
             .distinctBy { it.tmdbId ?: -it.id }
             .take(limit)

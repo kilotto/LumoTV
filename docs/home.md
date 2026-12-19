@@ -2,7 +2,7 @@
 
 ## Home
 
-- Sezioni nella barra a sinistra; righe: Adesso in TV, Continua a guardare, Nuovi film, Serie aggiornate, Suggeriti per te, Film e Serie da vedere, Film e Serie preferite. Le righe vuote non compaiono
+- Sezioni nella barra a sinistra; righe: Adesso in TV, Continua a guardare, Nuovi film, Serie aggiornate, Suggeriti per te, Film e Serie da vedere (i Film e le Serie preferiti non stanno in Home, tolti il 19/12/2026: sono nelle sezioni e alimentano i Suggeriti). Le righe vuote non compaiono
 - L'app si apre sulla Home (TV, Film, Serie, poi le icone di Ricerca e Impostazioni a destra)
 - La Home scarica i tre cataloghi, uno alla volta
 - Nella barra, sotto Cerca, «Guida TV» (poi Aggiorna): apre la griglia sulla categoria e sul canale visti per ultimi; Indietro torna alla Home, anche dalla diretta scelta lì

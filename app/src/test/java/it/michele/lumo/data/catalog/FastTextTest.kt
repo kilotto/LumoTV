@@ -54,3 +54,15 @@ class FastAdultTest {
         samples.forEach { org.junit.Assert.assertEquals("adult(\"$it\")", regex.containsMatchIn(it), ADULT.containsMatchIn(it)) }
     }
 }
+
+class WordScanTest {
+    private val words = listOf("4K", "UHD", "2160", "RAW", "REMUX")
+    private val scan = WordScan(words)
+
+    @org.junit.Test fun matchesContainsIgnoreCase() {
+        listOf("", "x", "Film 4k", "UHD", "uhd", "Uhd!", "ra", "RAw", "film REMUX x", "21", "2160p", "xx4", "4", "K4", "remu", "ReMuX", "TRAW", "no marker")
+            .forEach { text ->
+                org.junit.Assert.assertEquals("scan(\"$text\")", words.any { text.contains(it, ignoreCase = true) }, scan.containsAny(text))
+            }
+    }
+}

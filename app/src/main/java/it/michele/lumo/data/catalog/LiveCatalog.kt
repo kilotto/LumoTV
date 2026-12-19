@@ -5,6 +5,7 @@ import it.michele.lumo.data.xtream.Channel
 
 /** Nomi di categorie e titoli per adulti. */
 internal object ADULT {
+    private val words = WordScan(listOf("xxx", "adult", "porn"))
     private val regex = Regex("xxx|adult|porn|18\\s*\\+|\\+\\s*18", RegexOption.IGNORE_CASE)
 
     /**
@@ -12,11 +13,7 @@ internal object ADULT {
      * su decine di migliaia di titoli (Fire TV) la regex per ogni nome era un terzo della costruzione del catalogo.
      */
     fun containsMatchIn(text: CharSequence): Boolean {
-        if (text.contains("xxx", ignoreCase = true) || text.contains("adult", ignoreCase = true) ||
-            text.contains("porn", ignoreCase = true)
-        ) {
-            return true
-        }
+        if (words.containsAny(text)) return true
         return '+' in text && regex.containsMatchIn(text)
     }
 }

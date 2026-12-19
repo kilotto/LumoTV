@@ -147,6 +147,8 @@ class SeriesViewModel(application: Application) : AndroidViewModel(application) 
             val known = catalog.categories.any { it.id == state.categoryId }
             state.copy(catalog = catalog, categoryId = if (known) state.categoryId else TitleCatalog.RECENT_ID)
         }
+        // Il Home è già a schermo: ciò che resta da preparare si fa dopo, in background.
+        viewModelScope.launch(Dispatchers.Default) { catalog.warmUp() }
     }
 
     /** Dopo un cambio nelle impostazioni, senza riscaricare. */

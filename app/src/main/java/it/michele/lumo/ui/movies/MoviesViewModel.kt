@@ -170,6 +170,8 @@ class MoviesViewModel(application: Application) : AndroidViewModel(application) 
             )
             state.copy(newSince = since, suggested = emptyList(), catalog = catalog, categoryId = if (known) state.categoryId else TitleCatalog.RECENT_ID)
         }
+        // La Home è già a schermo: ciò che resta da preparare si fa dopo, in background.
+        viewModelScope.launch(Dispatchers.Default) { catalog.warmUp() }
     }
 
     /** Dopo un cambio nelle impostazioni, senza riscaricare. */

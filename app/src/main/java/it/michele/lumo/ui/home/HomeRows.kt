@@ -227,8 +227,7 @@ fun homeRows(
         ),
         HomeRow("movies-watch", "Film da vedere", moviesIn(SavedList.WATCHLIST).map { cards.movie(it, SavedList.WATCHLIST) }),
         HomeRow("series-watch", "Serie da vedere", seriesIn(SavedList.WATCHLIST).map { cards.series(it, SavedList.WATCHLIST) }),
-        HomeRow("movies-favorite", "Film preferiti", moviesIn(SavedList.FAVORITES).map { cards.movie(it, SavedList.FAVORITES) }),
-        HomeRow("series-favorite", "Serie preferite", seriesIn(SavedList.FAVORITES).map { cards.series(it, SavedList.FAVORITES) }),
+        // Film e Serie preferiti non stanno in Home: si trovano nelle rispettive sezioni e alimentano i Suggeriti.
     ).filter { it.cards.isNotEmpty() }
 }
 
