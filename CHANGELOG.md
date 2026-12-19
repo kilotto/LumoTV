@@ -1,0 +1,49 @@
+# Changelog
+
+Una sezione per release, la più recente in alto. Date e commit di codice sono quelli di `git log`.
+Si aggiorna a ogni release, insieme alla riga in `docs/distribuzione.md`.
+
+## 1.2.3 (codice 7), 19/12/2026
+Commit `770c7c3`
+- Home: «Adesso in TV» più basso (riquadro 280×92, logo quadrato a sinistra, titolo in alto, barra di avanzamento in basso)
+- Home: senza canali preferiti né recenti, «Adesso in TV» mostra l'invito «Aggiungi canali ai preferiti per vederli qui»
+- Home: «Continua a guardare» più basso e allineato a «Adesso in TV»
+- Menu: «Togli» diventa «Rimuovi»
+- I più votati: esclusi i titoli con prefisso «DE |»
+- Locandine: il titolo segnaposto compare solo se l'immagine manca, non si vede più sotto i titoli visti
+
+## 1.2.2 (codice 6), 19/12/2026
+Commit `0166ce7`
+- Film costruiti più in fretta: titoli puliti solo quando servono, raggruppamenti e «I più votati» preparati in background dopo la Home
+- Controllo adulti e qualità altissima con una sola scansione dei titoli
+- Home: tolte le righe «Film preferiti» e «Serie preferite» (restano nelle sezioni e alimentano i Suggeriti)
+
+## 1.2.1 (codice 5), 19/12/2026
+Commit `0132515`
+- Avvio molto più veloce: cataloghi Live, Film e Serie salvati su disco (validi 6 ore, usati anche se il server non risponde; «Aggiorna» li riscarica)
+- Avvio completo sulla Fire TV di prova da circa 17 s a circa 4 s, nessun dato scaricato dal secondo avvio
+
+## 1.2 (codice 4), 19/12/2026
+Commit `60e5de2`
+- Categoria «I più votati» in Film e Serie: voto da 7 in su, ignorando i riempitivi 10 e 0, con la versione migliore di ogni titolo
+- Nuovo ordine delle categorie
+
+## 1.1 (codice 3), 19/12/2026
+Commit `e8b31f8`
+- Replay: caricamento, salto e prossimo programma
+- Uscita dall'app con conferma
+- Cerca dentro Film e Serie
+- Guida TV: chip delle categorie e intestazione con il titolo in alto
+- Pallino ambra «nuovo» sui film aggiunti dopo l'ultima visita
+- Build debug separata (Lumo Dev) che convive con la release
+
+## 1.0 (codice 2), 17/12/2026
+Commit `da77b29`
+Prima versione distribuita, firmata, con aggiornamento guidato da GitHub.
+- Login Xtream con credenziali cifrate; una sola connessione simultanea
+- TV in diretta con anteprima, Guida TV a griglia e Replay
+- Film e Serie con schede, stagioni ed episodi, Riprendi, Prossimo episodio e sottotitoli
+- Preferiti, Da vedere, Continua a guardare e Home a righe «Palinsesto» con barra laterale
+- Ricerca di canali, film e serie; Suggeriti per te con «Non mi interessa»; Trailer
+- Impostazioni e filtro adulti e qualità altissima (4K, UHD, RAW, REMUX)
+- Aggiornamento guidato: controllo all'avvio, download con verifica SHA-256 e installazione
