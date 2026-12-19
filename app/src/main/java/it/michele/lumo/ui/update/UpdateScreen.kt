@@ -28,10 +28,14 @@ fun UpdateScreen(
     onDismiss: () -> Unit,
     onInstall: () -> Unit,
     onOpenPermission: () -> Unit,
+    /** Se l'aggiornamento è obbligatorio, «Esci» al posto di «Più tardi». */
+    mandatory: Boolean = false,
+    onQuit: () -> Unit = {},
 ) {
     val focus = remember(state::class) { FocusRequester() }
     LaunchedEffect(state::class) { runCatching { focus.requestFocus() } }
-    BackHandler(onBack = onDismiss)
+    // Obbligatorio: Indietro dalla proposta esce dall'app, non la salta.
+    BackHandler(onBack = if (mandatory && state is UpdateState.Available) onQuit else onDismiss)
 
     Column(
         Modifier.fillMaxSize().padding(horizontal = 96.dp, vertical = 56.dp),
@@ -39,15 +43,16 @@ fun UpdateScreen(
     ) {
         when (state) {
             is UpdateState.Available -> {
-                Title("Aggiornamento disponibile")
+                Title(if (mandatory) "Aggiornamento necessario" else "Aggiornamento disponibile")
                 Body("Lumo ${state.info.versionName} è pronta (tu hai la $currentVersion).")
+                if (mandatory) Body("La tua versione è troppo vecchia: per continuare a usare Lumo serve aggiornare.")
                 if (state.info.notes.isNotEmpty()) {
                     Text("Novità", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
                     state.info.notes.take(6).forEach { Body("• $it") }
                 }
                 Buttons {
                     LumoButton("Aggiorna ora", onDownload, Modifier.focusRequester(focus))
-                    LumoButton("Più tardi", onDismiss)
+                    if (mandatory) LumoButton("Esci da Lumo", onQuit) else LumoButton("Più tardi", onDismiss)
                 }
                 Small(
                     (if (state.info.size > 0) "Verrà scaricato un file di circa ${megabytes(state.info.size)}. " else "") +

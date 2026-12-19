@@ -124,6 +124,8 @@ class MainActivity : ComponentActivity() {
                             onDismiss = updateViewModel::dismiss,
                             onInstall = { updateViewModel.install(this@MainActivity) },
                             onOpenPermission = { updateViewModel.openPermissionSettings(this@MainActivity) },
+                            mandatory = update.mandatory,
+                            onQuit = { finish() },
                         )
                     } else holder.SaveableStateProvider("main") {
                         when (val current = screen) {

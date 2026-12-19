@@ -22,6 +22,22 @@ class UpdateTest {
     private fun json(url: String = "https://esempio.invalid/lumo.apk", sha: String = hash) =
         """{"versionCode":3,"versionName":"1.1","url":"$url","sha256":"$sha","size":10,"notes":["Uno"," ","Due"]}"""
 
+    private fun withDate(published: Long) = json().replace("\"size\"", "\"published\":$published,\"size\"")
+
+    @Test fun obbligatorioDopoSetteGiorni() {
+        val day = 86_400L
+        val now = 1_800_000_000L
+        assertFalse(UpdateInfo.parse(withDate(now - 6 * day))!!.isMandatory(now))
+        assertFalse(UpdateInfo.parse(withDate(now - 7 * day))!!.isMandatory(now))
+        assertTrue(UpdateInfo.parse(withDate(now - 7 * day - 1))!!.isMandatory(now))
+    }
+
+    @Test fun senzaDataNonEObbligatorio() {
+        assertFalse(UpdateInfo.parse(json())!!.isMandatory(Long.MAX_VALUE / 2))
+        // Orologio del dispositivo indietro: nessun blocco.
+        assertFalse(UpdateInfo.parse(withDate(2_000_000_000L))!!.isMandatory(1_000_000_000L))
+    }
+
     @Test fun parseValido() {
         val info = UpdateInfo.parse(json())!!
         assertEquals(3, info.versionCode)

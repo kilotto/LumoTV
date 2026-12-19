@@ -42,7 +42,21 @@ sealed interface UpdateState {
 }
 
 /** [visible]: la schermata a tutto schermo è aperta. */
-data class UpdateUi(val state: UpdateState = UpdateState.Idle, val visible: Boolean = false)
+data class UpdateUi(val state: UpdateState = UpdateState.Idle, val visible: Boolean = false) {
+    /** Obbligatorio: la versione nuova ha più di 7 giorni, non si può rimandare. */
+    val mandatory: Boolean get() = state.info()?.isMandatory(System.currentTimeMillis() / 1000) == true
+}
+
+/** L'aggiornamento a cui lo stato si riferisce, se lo sa. */
+fun UpdateState.info(): UpdateInfo? = when (this) {
+    is UpdateState.Available -> info
+    is UpdateState.Downloading -> info
+    is UpdateState.Downloaded -> info
+    is UpdateState.NeedsPermission -> info
+    is UpdateState.Installing -> info
+    is UpdateState.Failed -> info
+    else -> null
+}
 
 class UpdateViewModel(application: Application) : AndroidViewModel(application) {
     // BuildConfig.UPDATE_MANIFEST è vuoto in ogni build vera: serve solo alle prove locali.
@@ -105,6 +119,11 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
         if (state is UpdateState.Downloading) {
             job?.cancel()
             _ui.value = UpdateUi(UpdateState.Available(state.info), visible = true)
+            return
+        }
+        // Obbligatorio: non si esce dalla schermata, si torna alla proposta con «Aggiorna ora» e «Esci».
+        state.info()?.takeIf { it.isMandatory(System.currentTimeMillis() / 1000) }?.let {
+            _ui.value = UpdateUi(UpdateState.Available(it), visible = true)
             return
         }
         // Permesso negato o installazione abbandonata: l'aggiornamento resta disponibile.

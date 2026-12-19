@@ -16,8 +16,17 @@ data class UpdateInfo(
     val sha256: String,
     val size: Long,
     val notes: List<String>,
+    /** Quando la versione è stata pubblicata (secondi Unix); 0 se il file non lo dice. */
+    val published: Long = 0L,
 ) {
     fun isNewerThan(installedCode: Int) = versionCode > installedCode
+
+    /**
+     * L'aggiornamento è obbligatorio se la versione è stata pubblicata da più di [MANDATORY_AFTER_DAYS] giorni.
+     * Senza data nel file, o con l'orologio del dispositivo indietro, non lo è mai.
+     */
+    fun isMandatory(nowSeconds: Long) =
+        published > 0 && nowSeconds - published > MANDATORY_AFTER_DAYS * SECONDS_PER_DAY
 
     companion object {
         /** Null se il file non è valido: codice, link HTTPS e hash SHA-256 (64 cifre esadecimali) sono obbligatori. */
@@ -39,9 +48,12 @@ data class UpdateInfo(
                 sha256 = hash,
                 size = (root["size"] as? JsonPrimitive)?.longOrNull?.takeIf { it > 0 } ?: 0L,
                 notes = notes,
+                published = (root["published"] as? JsonPrimitive)?.longOrNull?.takeIf { it > 0 } ?: 0L,
             )
         }
 
+        const val MANDATORY_AFTER_DAYS = 7L
+        private const val SECONDS_PER_DAY = 86_400L
         private val HASH = Regex("[0-9a-f]{64}")
     }
 }

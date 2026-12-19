@@ -23,12 +23,13 @@ SHA=$(shasum -a 256 "$OUT/Lumo-$NAME.apk" | cut -d' ' -f1)
 SIZE=$(stat -f%z "$OUT/Lumo-$NAME.apk")
 
 python3 - "$CODE" "$NAME" "$TAG" "$SHA" "$SIZE" "$OUT/versione.json" "$@" <<'PY'
-import json, sys
+import json, sys, time
 code, name, tag, sha, size, out, *notes = sys.argv[1:]
 json.dump({
     "versionCode": int(code), "versionName": name,
     "url": f"https://github.com/kilotto/LumoTV/releases/download/{tag}/Lumo-{name}.apk",
     "sha256": sha, "size": int(size), "notes": notes,
+    "published": int(time.time()),
 }, open(out, "w"), ensure_ascii=False, indent=2)
 PY
 
