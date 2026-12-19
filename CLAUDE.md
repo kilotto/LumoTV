@@ -62,7 +62,7 @@ Live con guida TV, Film, Serie, ricerca, Preferiti, Da vedere (separati), Sugger
 
 ## Struttura (`app/src/main/java/it/michele/lumo`)
 
-- `data/xtream/` client, indirizzo server, lettura account, errori · `data/secure/` credenziali cifrate
+- `data/xtream/` client, indirizzo server, lettura account, errori, `CatalogCache` (cataloghi su disco) · `data/secure/` credenziali cifrate
 - `ui/AppViewModel.kt` stato dell'app (avvio, login, home)
 - `ui/components/` `TvTextField`, `LumoButton` (usare questi per il focus coerente), `OptionsMenu` menu contestuale, `CategoryRow`, `IconAction`
 - `data/catalog/` catalogo Live, filtro adulti, `TitleCatalog` (film e serie), `CatalogSearch` (funzioni pure), `GuideGrid`
