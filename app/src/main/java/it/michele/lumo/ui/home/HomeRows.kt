@@ -3,6 +3,7 @@ package it.michele.lumo.ui.home
 import it.michele.lumo.data.catalog.EpisodeTitles
 import it.michele.lumo.data.catalog.LiveCatalog
 import it.michele.lumo.data.catalog.MovieTitles
+import it.michele.lumo.data.catalog.Newness
 import it.michele.lumo.data.catalog.TitleCatalog
 import it.michele.lumo.data.library.Continuing
 import it.michele.lumo.data.library.Library
@@ -35,6 +36,8 @@ data class HomeCard(
     val logo: Boolean = false,
     /** Il canale, film o serie del riquadro, per chiederne guida o immagine. */
     val source: Saved? = null,
+    /** Film aggiunto da pochi giorni: linguetta «NUOVO». */
+    val isNew: Boolean = false,
 )
 
 /** [wide]: riquadri orizzontali, per i canali. */
@@ -57,6 +60,8 @@ class HomeCards(
     private val series: TitleCatalog<Series>?,
     private val actions: SavedActions,
     private val open: HomeOpen,
+    /** Da quando un film è «nuovo» (secondi Unix). */
+    private val newSince: Long = Long.MAX_VALUE,
 ) {
     fun channel(channel: Channel, inFavorites: Boolean) = HomeCard(
         key = "c${channel.id}",
@@ -71,13 +76,18 @@ class HomeCards(
     /** Nelle righe dei preferiti il cuore su ogni locandina sarebbe ridondante. */
     private fun mark(item: Saved, from: SavedList?) = actions.mark(item).takeIf { from != SavedList.FAVORITES }
 
-    fun movie(movie: Movie, from: SavedList? = null, leaves: (Library) -> Boolean = { false }) = HomeCard(
+    fun movie(
+        movie: Movie,
+        from: SavedList? = null,
+        leaves: (Library) -> Boolean = { false },
+    ) = HomeCard(
         key = "m${movie.id}",
         title = movie.name,
         image = movie.icon,
         source = Saved(SavedKind.MOVIE, movie.id),
         rating = movie.rating,
         quality = movies?.quality(movie),
+        isNew = Newness.isNew(movie, newSince),
         progress = movieProgress[movie.id],
         mark = mark(Saved(SavedKind.MOVIE, movie.id), from),
         onClick = { open.movie(movie) },
@@ -115,10 +125,11 @@ fun homeRows(
     dismiss: (movieId: Int) -> Unit,
     /** Adesso, in secondi Unix. */
     now: Long,
+    newSince: Long,
 ): List<HomeRow> {
     val library = actions.library
 
-    val cards = HomeCards(movies, movieProgress, series, actions, open)
+    val cards = HomeCards(movies, movieProgress, series, actions, open, newSince)
 
     fun continueCard(entry: Continuing): HomeCard? {
         val progress = WatchProgress(entry.positionMillis, entry.durationMillis).takeIf { it.resumable }
@@ -199,7 +210,10 @@ fun homeRows(
                 .take(NEW_LIMIT)
                 .map { movie ->
                     // I film visti escono dalle novità.
-                    cards.movie(movie, leaves = { Saved(SavedKind.MOVIE, movie.id) in it.watched })
+                    cards.movie(
+                        movie,
+                        leaves = { Saved(SavedKind.MOVIE, movie.id) in it.watched }
+                    )
                 }
                 .toList(),
         ),

@@ -36,3 +36,4 @@
 - I riquadri di caricamento sono opachi al 75% (solo lo sfondo): al 25% la scritta si confondeva con le locandine
 
 - Uscita: Indietro dalla Home (con il focus sulle tessere) apre «Vuoi davvero uscire dall'app?» con No (focus iniziale) e «Sì, esci»; Indietro chiude il dialogo
+- Segno «nuovo»: pallino ambra tenue (E0A458) davanti al titolo, sotto la locandina (niente tag sull'immagine, che resta libera per qualità e voto). Vale per i film aggiunti dopo l'ultima visita a Film > «Aggiunti di recente», al massimo 14 giorni (prima volta: 3 giorni). L'ultima visita si salva uscendo da Film (dispositivo e account, `NewnessStore`); i segni restano finché non arriva un film aggiunto dopo la visita, allora restano solo i nuovi arrivi. Non sulle serie: la loro data è l'ultimo aggiornamento. Misure del 19/12/2026: circa 5-9 film al giorno (9 in 24 ore, 16 in 3 giorni, 33 in 7), tutti con data

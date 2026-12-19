@@ -44,6 +44,7 @@ fun CardRow(
                     subtitle = card.subtitle,
                     rating = card.rating,
                     quality = card.quality,
+                    isNew = card.isNew,
                     progress = card.progress,
                     mark = card.mark,
                     logo = card.logo,

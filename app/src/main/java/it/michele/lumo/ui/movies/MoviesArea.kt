@@ -3,7 +3,12 @@ package it.michele.lumo.ui.movies
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import it.michele.lumo.data.catalog.TitleCatalog
+import it.michele.lumo.ui.posters.LocalNewSince
 import it.michele.lumo.data.catalog.MovieTitles
 import it.michele.lumo.data.xtream.XtreamCredentials
 import it.michele.lumo.player.movieUrl
@@ -45,7 +50,11 @@ fun MoviesArea(
     )
     val playing = state.playing
     val detail = state.details.lastOrNull()
-    when {
+    val showingRecent = playing == null && detail == null && state.catalog != null &&
+        state.categoryId == TitleCatalog.RECENT_ID
+    LaunchedEffect(showingRecent) { if (showingRecent) viewModel.sawRecent() }
+    DisposableEffect(Unit) { onDispose { viewModel.leaveMovies() } }
+    CompositionLocalProvider(LocalNewSince provides state.newSince) { when {
         playing != null -> VideoPlayerScreen(
             video = PlayingVideo(
                 id = "${playing.movie.id}",
@@ -106,5 +115,5 @@ fun MoviesArea(
             optionsOf = { movie, from -> actions.options(Saved(SavedKind.MOVIE, movie.id), from) },
             search = search,
         )
-    }
+    } }
 }
