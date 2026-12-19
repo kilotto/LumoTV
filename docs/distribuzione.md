@@ -34,3 +34,4 @@ Controllo installazioni con approvazione, aggiunto con un aggiornamento normale:
 - **Fatto 19/12/2026**: release v1.1 (codice 3) pubblicata con `scripts/pubblica-release.sh --pubblica` (Replay, uscita con conferma, Cerca in Film e Serie, Guida, pallino «nuovo»). Il commit di codice è `e8b31f8`.
 - **Fatto 19/12/2026**: release v1.2 (codice 4) pubblicata (categoria «I più votati» in Film e Serie, nuovo ordine delle categorie). Il commit di codice è `60e5de2`.
 - **Fatto 19/12/2026**: release v1.2.1 (codice 5) pubblicata (avvio molto più veloce: cataloghi salvati su disco, vedi `docs/home.md`). Il commit di codice è `0132515`. Regola: più release nello stesso giorno incrementano il terzo livello (1.2.1, 1.2.2…).
+- **Fatto 19/12/2026**: release v1.2.2 (codice 6) pubblicata (Film più veloci da costruire, Home senza Film e Serie preferiti). Il commit di codice è `0166ce7`.
