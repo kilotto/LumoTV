@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import it.michele.lumo.data.isOnline
 import it.michele.lumo.data.secure.CredentialStore
 import it.michele.lumo.data.xtream.AccountInfo
+import it.michele.lumo.data.xtream.CatalogCache
 import it.michele.lumo.data.xtream.ServerAddress
 import it.michele.lumo.data.xtream.XtreamClient
 import it.michele.lumo.data.xtream.XtreamCredentials
@@ -107,7 +108,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         job?.cancel()
         _screen.value = Screen.Starting
         job = viewModelScope.launch {
-            withContext(Dispatchers.IO) { store.clear() }
+            withContext(Dispatchers.IO) {
+                store.clear()
+                CatalogCache(getApplication()).clear()
+            }
             _screen.value = Screen.Login()
         }
     }

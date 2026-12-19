@@ -18,11 +18,60 @@ object MovieTitles {
     /** Titolo per i confronti: minuscolo, senza qualità, lingua, parentesi, prefissi e anno. */
     fun clean(name: String): String {
         var text = name.lowercase()
-        if ('(' in text || '[' in text) text = text.replace(brackets, " ")
+        if ('(' in text || '[' in text) text = withoutBrackets(text)
         text = text.substringAfter('|')
-        return text.split(separators)
-            .filter { it.isNotEmpty() && it !in qualityWords && it.toIntOrNull() !in 1900..2100 }
-            .joinToString(" ")
+        // Stesso risultato di split(separators), ma senza una regex per ogni titolo: con decine di migliaia
+        // di titoli, su una Fire TV, era la parte più lenta della costruzione del catalogo.
+        val result = StringBuilder(text.length)
+        var start = -1
+        var i = 0
+        while (i <= text.length) {
+            val cp = if (i < text.length) text.codePointAt(i) else -1
+            val word = cp >= 0 && isWordChar(cp)
+            if (word && start < 0) start = i
+            if (!word && start >= 0) {
+                val token = text.substring(start, i)
+                if (token !in qualityWords && token.toIntOrNull() !in 1900..2100) {
+                    if (result.isNotEmpty()) result.append(' ')
+                    result.append(token)
+                }
+                start = -1
+            }
+            i += if (cp >= 0) Character.charCount(cp) else 1
+        }
+        return result.toString()
+    }
+
+    /** Come [separators], al contrario: lettera o numero Unicode (\p{L}, \p{N}). */
+    internal fun isWordChar(codePoint: Int): Boolean = when (Character.getType(codePoint).toByte()) {
+        Character.UPPERCASE_LETTER, Character.LOWERCASE_LETTER, Character.TITLECASE_LETTER,
+        Character.MODIFIER_LETTER, Character.OTHER_LETTER,
+        Character.DECIMAL_DIGIT_NUMBER, Character.LETTER_NUMBER, Character.OTHER_NUMBER,
+        -> true
+        else -> false
+    }
+
+    /** Come replace(brackets, " "): toglie (…) e […] chiusi; una parentesi senza chiusura resta. */
+    private fun withoutBrackets(text: String): String {
+        val out = StringBuilder(text.length)
+        var i = 0
+        while (i < text.length) {
+            val c = text[i]
+            val close = when (c) {
+                '(' -> ')'
+                '[' -> ']'
+                else -> null
+            }
+            val end = if (close != null) text.indexOf(close, i + 1) else -1
+            if (end >= 0) {
+                out.append(' ')
+                i = end + 1
+            } else {
+                out.append(c)
+                i++
+            }
+        }
+        return out.toString()
     }
 
     fun year(name: String): String? = yearPattern.find(name)?.value

@@ -538,9 +538,12 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun LoadCatalogs(credentials: XtreamCredentials) {
         LaunchedEffect(credentials) {
-            liveViewModel.load(credentials)?.join()
-            moviesViewModel.load(credentials)?.join()
-            seriesViewModel.load(credentials)?.join()
+            // Le copie su disco si leggono insieme; le richieste al server restano una alla volta (vedi XtreamClient).
+            listOf(
+                liveViewModel.load(credentials),
+                moviesViewModel.load(credentials),
+                seriesViewModel.load(credentials),
+            ).forEach { it?.join() }
         }
     }
 
@@ -560,11 +563,11 @@ class MainActivity : ComponentActivity() {
     /** Riscarica tutto, un catalogo alla volta, con la guida dei canali. */
     private suspend fun refreshCatalogs(credentials: XtreamCredentials) {
         liveViewModel.forgetGuide()
-        liveViewModel.reload()
+        liveViewModel.reload(force = true)
         liveViewModel.load(credentials)?.join()
-        moviesViewModel.reload()
+        moviesViewModel.reload(force = true)
         moviesViewModel.load(credentials)?.join()
-        seriesViewModel.reload()
+        seriesViewModel.reload(force = true)
     }
 
     /** "Continua a guardare" segue ciò che la scheda della serie proporrebbe adesso. */
