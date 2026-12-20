@@ -300,7 +300,7 @@ data class GuideCategory(val id: String, val name: String, val count: Int)
 
 /** Il nome della categoria in uso, a sinistra sopra «Oggi»; con il focus (▲ dalla prima riga) OK apre il menu. */
 @Composable
-private fun CategoryChip(category: GuideCategory, focused: Boolean, modifier: Modifier) {
+internal fun CategoryChip(category: GuideCategory, focused: Boolean, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(16.dp)
     Row(

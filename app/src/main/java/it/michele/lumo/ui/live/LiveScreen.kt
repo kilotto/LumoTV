@@ -5,7 +5,11 @@ import it.michele.lumo.R
 import it.michele.lumo.ui.components.ContentHeader
 import it.michele.lumo.ui.components.SidePanel
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.widthIn
+import it.michele.lumo.ui.guide.CategoryChip
+import it.michele.lumo.ui.guide.GuideCategory
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -63,6 +67,7 @@ fun LiveScreen(
     preview: @Composable () -> Unit,
     onClosePreview: () -> Unit,
     onCategory: (String) -> Unit,
+    onPreviewCategory: (String) -> Unit,
     onPlay: (Int) -> Unit,
     onGuide: (Int) -> Unit,
     onHideChannel: (Int) -> Unit,
@@ -84,6 +89,7 @@ fun LiveScreen(
 
     val categoryState = rememberLazyListState((categoryIndex - 3).coerceAtLeast(0))
     val previewing = state.playing != null
+    val playingIndex = state.playing?.takeIf { it != NOT_LISTED }
     val categoryFocus = remember { FocusRequester() }
     val channelFocus = remember { FocusRequester() }
     var inChannels by remember { mutableStateOf(true) }
@@ -141,8 +147,13 @@ fun LiveScreen(
         if (channels.isEmpty()) focusCategory() else focusChannel()
     }
     val inFavorites = state.categoryId == LiveCatalog.FAVORITES_ID
+    fun categoryCount(id: String) =
+        if (id == LiveCatalog.FAVORITES_ID) state.favorites.count { catalog.channel(it) != null } else catalog.channels(id).size
     // Menu di una categoria del fornitore (non Preferiti né Tutti i canali).
     var categoryMenu by remember { mutableStateOf<Category?>(null) }
+    // In anteprima: il nome della categoria sopra i canali, con il suo menu per cambiarla senza fermare il video.
+    var previewMenu by remember { mutableStateOf(false) }
+    var chipFocused by remember { mutableStateOf(false) }
     fun hideCategory(category: Category) = scope.launch {
         // La riga sta per sparire: prima si sceglie e si mette a fuoco la vicina.
         val index = catalog.categories.indexOfFirst { it.id == category.id }
@@ -215,6 +226,26 @@ fun LiveScreen(
         withFrameNanos { }
         channelFocus.requestFocus()
     }
+    if (previewMenu) {
+        OptionsMenu(
+            "Categoria",
+            catalog.categories.map { item ->
+                Option("${item.name}  ·  ${categoryCount(item.id)}") {
+                    if (categoryCount(item.id) > 0 && item.id != state.categoryId) {
+                        onPreviewCategory(item.id)
+                        scope.launch {
+                            channelState.scrollToItem(0)
+                            delay(150)
+                            focusChannel()
+                        }
+                    }
+                }
+            },
+            onChoose = { it.action() },
+            onClose = { previewMenu = false },
+            initial = categoryIndex,
+        )
+    }
     categoryMenu?.let { category ->
         OptionsMenu(
             category.name,
@@ -231,9 +262,9 @@ fun LiveScreen(
             onClose = { menu = null },
         )
     }
-    LaunchedEffect(state.playing, keyPresses, moving == null) {
-        val playing = state.playing ?: return@LaunchedEffect
-        if (moving != null) return@LaunchedEffect
+    LaunchedEffect(state.playing, keyPresses, moving == null, previewMenu, chipFocused) {
+        val playing = playingIndex ?: return@LaunchedEffect
+        if (moving != null || previewMenu || chipFocused) return@LaunchedEffect
         delay(PREVIEW_IDLE_MILLIS)
         channelTarget = playing
         withFrameNanos { }
@@ -248,6 +279,7 @@ fun LiveScreen(
                 moving = null
                 channelTarget = channels.indexOfFirst { it.id == undo.first }.coerceAtLeast(0)
             }
+            previewing && chipFocused -> focusChannel()
             previewing -> onClosePreview()
             inChannels -> focusCategory()
             else -> onHome()
@@ -337,7 +369,27 @@ fun LiveScreen(
             Modifier.weight(1f).padding(start = 16.dp, top = 24.dp, end = 32.dp)
         }
         Column(column.fillMaxHeight()) {
-            if (!previewing) {
+            if (previewing) {
+                val name = catalog.categories.firstOrNull { it.id == state.categoryId }?.name.orEmpty()
+                CategoryChip(
+                    GuideCategory(state.categoryId, name, channels.size),
+                    chipFocused,
+                    Modifier
+                        .padding(start = 8.dp, bottom = 8.dp)
+                        .widthIn(max = 420.dp)
+                        .onFocusChanged { chipFocused = it.isFocused }
+                        .onPreviewKeyEvent { event ->
+                            val down = event.type == KeyEventType.KeyDown
+                            when (event.key) {
+                                Key.DirectionDown -> if (down && event.nativeKeyEvent.repeatCount == 0) focusChannel()
+                                Key.DirectionUp, Key.DirectionLeft, Key.DirectionRight -> Unit
+                                else -> return@onPreviewKeyEvent false
+                            }
+                            true
+                        }
+                        .clickable { previewMenu = true },
+                )
+            } else {
                 ContentHeader(
                     state.catalog.categories.firstOrNull { it.id == state.categoryId }?.name.orEmpty(),
                     if (channels.size == 1) "1 canale" else "${channels.size} canali",

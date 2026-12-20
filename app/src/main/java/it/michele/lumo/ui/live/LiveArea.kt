@@ -71,7 +71,7 @@ fun LiveArea(
 ) {
     val channels = state.channels
     val playing = state.playing
-    val channel = playing?.let { channels.getOrNull(it) }
+    val channel = playing?.let { channels.getOrNull(it) ?: state.watching }
     val fullscreen = playing != null && state.fullscreen
     val guideOpen = state.guide != null
     val categoryName = state.catalog?.categories?.firstOrNull { it.id == state.categoryId }?.name.orEmpty()
@@ -162,6 +162,7 @@ fun LiveArea(
                 },
                 onClosePreview = viewModel::stopPlaying,
                 onCategory = viewModel::selectCategory,
+                onPreviewCategory = viewModel::selectCategoryWhilePlaying,
                 // Primo OK: anteprima. Secondo OK sullo stesso canale: schermo intero.
                 onPlay = { index ->
                     when {

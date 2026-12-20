@@ -28,6 +28,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+/** Valore di [LiveState.playing] quando il canale in visione non è nella categoria che si sfoglia. */
+const val NOT_LISTED = -1
+
 data class LiveState(
     val catalog: LiveCatalog? = null,
     val error: XtreamError? = null,
@@ -36,6 +39,8 @@ data class LiveState(
     val lastChannelId: Int? = null,
     /** Valorizzato mentre si guarda: indice nella categoria scelta. */
     val playing: Int? = null,
+    /** Il canale in visione: resta anche se si sfoglia un'altra categoria ([playing] vale allora [NOT_LISTED]). */
+    val watching: Channel? = null,
     /** Con [playing] valorizzato: false = anteprima accanto alla lista, true = schermo intero. */
     val fullscreen: Boolean = false,
     /** Guida TV aperta, da sola o sopra il player. */
@@ -273,13 +278,22 @@ class LiveViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectCategory(id: String) = _state.update { it.copy(categoryId = id) }
 
+    /** Dall'anteprima: sfoglia un'altra categoria senza fermare il video. */
+    fun selectCategoryWhilePlaying(id: String) = _state.update { state ->
+        val next = state.copy(categoryId = id)
+        val watched = state.watching
+        if (state.playing == null || watched == null) return@update next
+        val index = next.channels.indexOfFirst { it.id == watched.id }
+        next.copy(playing = if (index >= 0) index else NOT_LISTED)
+    }
+
     fun play(index: Int) {
         val channel = _state.value.channels.getOrNull(index) ?: return
         preferences.edit()
             .putInt(KEY_CHANNEL, channel.id)
             .putString(KEY_CATEGORY, _state.value.categoryId)
             .apply()
-        _state.update { it.copy(playing = index, lastChannelId = channel.id) }
+        _state.update { it.copy(playing = index, watching = channel, lastChannelId = channel.id) }
     }
 
     /** Canale successivo (+1) o precedente (-1), ricominciando dal capo opposto. */
