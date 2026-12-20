@@ -145,6 +145,9 @@ fun LiveArea(
                 epg = state.epg,
                 loadEpg = viewModel::loadNowNext,
                 onGuide = viewModel::openGuide,
+                loadVariants = viewModel::variantsOf,
+                onSwitch = viewModel::switchTo,
+                onRestart = viewModel::startReplay,
                 guideOpen = guideOpen,
                 guide = { guide(true) },
             )
@@ -168,6 +171,8 @@ fun LiveArea(
                     }
                 },
                 onGuide = viewModel::openGuide,
+                onHideChannel = viewModel::hideChannel,
+                onHideCategory = viewModel::hideCategory,
                 loadEpg = viewModel::loadNowNext,
                 onReload = viewModel::reload,
                 onHome = onHome,

@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import it.michele.lumo.ui.components.LumoButton
+import it.michele.lumo.data.xtream.Category
 import it.michele.lumo.ui.components.CategoryRow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -64,6 +65,8 @@ fun LiveScreen(
     onCategory: (String) -> Unit,
     onPlay: (Int) -> Unit,
     onGuide: (Int) -> Unit,
+    onHideChannel: (Int) -> Unit,
+    onHideCategory: (String) -> Unit,
     loadEpg: suspend (Int) -> Unit,
     onReload: () -> Unit,
     onHome: () -> Unit,
@@ -138,6 +141,20 @@ fun LiveScreen(
         if (channels.isEmpty()) focusCategory() else focusChannel()
     }
     val inFavorites = state.categoryId == LiveCatalog.FAVORITES_ID
+    // Menu di una categoria del fornitore (non Preferiti né Tutti i canali).
+    var categoryMenu by remember { mutableStateOf<Category?>(null) }
+    fun hideCategory(category: Category) = scope.launch {
+        // La riga sta per sparire: prima si sceglie e si mette a fuoco la vicina.
+        val index = catalog.categories.indexOfFirst { it.id == category.id }
+        val neighbor = catalog.categories.getOrNull(index + 1) ?: catalog.categories.getOrNull(index - 1)
+        if (neighbor != null) {
+            onCategory(neighbor.id)
+            withFrameNanos { }
+            withFrameNanos { }
+            focusCategory().join()
+        }
+        onHideCategory(category.id)
+    }
     fun openMenu(index: Int) {
         val channel = channels.getOrNull(index) ?: return
         val saved = Saved(SavedKind.CHANNEL, channel.id)
@@ -148,6 +165,8 @@ fun LiveScreen(
                 moving = channel.id to actions.library.favorites
             }.takeIf { inFavorites && channels.size > 1 },
             Option("Guida TV") { onGuide(index) },
+            // Dai Preferiti non si nasconde: il canale vi resta comunque.
+            Option("Nascondi canale", removes = true) { onHideChannel(channel.id) }.takeIf { !inFavorites },
         )
     }
     // Come nelle griglie: se il canale sta per sparire, il focus si sposta prima sul vicino.
@@ -195,6 +214,14 @@ fun LiveScreen(
         }
         withFrameNanos { }
         channelFocus.requestFocus()
+    }
+    categoryMenu?.let { category ->
+        OptionsMenu(
+            category.name,
+            listOf(Option("Nascondi categoria", removes = true) { }),
+            onChoose = { hideCategory(category) },
+            onClose = { categoryMenu = null },
+        )
     }
     menu?.let { (index, options) ->
         OptionsMenu(
@@ -274,6 +301,7 @@ fun LiveScreen(
                             count,
                             selected,
                             onClick = { focusChannel() },
+                            onLongClick = if (icon == null) ({ categoryMenu = category }) else null,
                             icon = icon,
                             // Le prime due voci sono dell'app, le altre del fornitore.
                             divider = category.id == LiveCatalog.ALL_ID,

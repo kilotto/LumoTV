@@ -123,6 +123,19 @@ data class Library(
         )
     }
 
+    /** Film e serie preferiti non ancora finiti passano da «Preferiti» a «Da vedere». */
+    fun moveUnwatchedFavoritesToWatchlist(): Library {
+        val moving = favorites.filter { it.kind != SavedKind.CHANNEL && it !in watched }
+        if (moving.isEmpty()) return this
+        return copy(favorites = favorites - moving.toSet(), watchlist = moving + (watchlist - moving.toSet()))
+    }
+
+    /** Quanti preferiti sposterebbe [moveUnwatchedFavoritesToWatchlist]. */
+    val unwatchedFavorites: Int get() = favorites.count { it.kind != SavedKind.CHANNEL && it !in watched }
+
+    /** Via recenti, «Continua a guardare» e visti: preferiti e «Da vedere» restano. */
+    fun clearHistory(): Library = copy(recentChannels = emptyList(), continuing = emptyList(), watched = emptyList())
+
     fun channelWatched(channelId: Int): Library =
         copy(recentChannels = (listOf(channelId) + recentChannels).distinct().take(RECENT_CHANNELS))
 

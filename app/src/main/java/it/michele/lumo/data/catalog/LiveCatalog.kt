@@ -28,6 +28,10 @@ class LiveCatalog private constructor(
     private val all: List<Channel>,
     /** Quelli degli elenchi e della ricerca. */
     private val listed: List<Channel>,
+    /** Canali nascosti dall'utente: restano nei preferiti, non in elenchi, guida e ricerca. */
+    val hidden: List<Channel> = emptyList(),
+    /** Categorie nascoste dall'utente (i loro canali restano nei preferiti). */
+    val hiddenCategories: List<Category> = emptyList(),
 ) {
     private val byCategory = listed.groupBy { it.categoryId }
 
@@ -54,6 +58,8 @@ class LiveCatalog private constructor(
             channels: List<Channel>,
             hideAdult: Boolean = true,
             hideSuperHigh: Boolean = false,
+            hiddenIds: Set<Int> = emptySet(),
+            hiddenCategoryIds: Set<String> = emptySet(),
         ): LiveCatalog {
             val hidden = if (hideAdult) {
                 categories.filter { ADULT.containsMatchIn(it.name) }.map { it.id }.toSet()
@@ -69,10 +75,15 @@ class LiveCatalog private constructor(
             } else {
                 emptySet()
             }
-            val listed = if (hideSuperHigh) {
+            val shown = if (hideSuperHigh) {
                 visible.filter { it.categoryId !in superHigh && !SuperHighQuality.matches(it.name) }
             } else {
                 visible
+            }
+            val listed = if (hiddenIds.isEmpty() && hiddenCategoryIds.isEmpty()) {
+                shown
+            } else {
+                shown.filter { it.id !in hiddenIds && it.categoryId !in hiddenCategoryIds }
             }
             val used = listed.map { it.categoryId }.toSet()
             return LiveCatalog(
@@ -80,6 +91,8 @@ class LiveCatalog private constructor(
                     categories.filter { it.id in used },
                 all = visible,
                 listed = listed,
+                hiddenCategories = categories.filter { it.id in hiddenCategoryIds },
+                hidden = if (hiddenIds.isEmpty()) emptyList() else visible.filter { it.id in hiddenIds },
             )
         }
     }

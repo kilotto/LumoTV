@@ -135,14 +135,15 @@ class SeriesViewModel(application: Application) : AndroidViewModel(application) 
     private suspend fun buildCatalog() {
         val (categories, titles) = source ?: return
         val hide = settings.hideSuperHigh
+        val adult = settings.hideAdult
         val catalog = withContext(Dispatchers.Default) {
             TitleCatalog.build(
-                categories, titles, "Aggiunte di recente", "Tutte le serie", "Completate", hideSuperHigh = hide,
+                categories, titles, "Aggiunte di recente", "Tutte le serie", "Completate", hideSuperHigh = hide, hideAdult = adult,
                 topRatedName = "Le più votate",
             )
         }
         // Impostazione cambiata nel frattempo: ci pensa la ricostruzione partita con quella nuova.
-        if (hide != settings.hideSuperHigh) return
+        if (hide != settings.hideSuperHigh || adult != settings.hideAdult) return
         _state.update { state ->
             val known = catalog.categories.any { it.id == state.categoryId }
             state.copy(catalog = catalog, categoryId = if (known) state.categoryId else TitleCatalog.RECENT_ID)
@@ -152,6 +153,13 @@ class SeriesViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /** Dopo un cambio nelle impostazioni, senza riscaricare. */
+    /** Cancella il punto raggiunto in tutti gli episodi. */
+    fun clearProgress() {
+        val account = credentials ?: return
+        store.clear(account)
+        _state.update { it.copy(progress = emptyMap(), lastEpisodes = emptyMap()) }
+    }
+
     fun applySettings() {
         closeAll()
         rebuildJob?.cancel()

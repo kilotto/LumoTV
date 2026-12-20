@@ -1,9 +1,17 @@
 package it.michele.lumo.ui.settings
 
+import it.michele.lumo.data.xtream.Category
 import it.michele.lumo.ui.theme.SelectedOnPanel
 import it.michele.lumo.ui.components.SidePanel
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import it.michele.lumo.data.DeviceSettings
+import it.michele.lumo.data.xtream.Channel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,9 +45,37 @@ import java.util.Locale
 /** Le voci del menu, come nella versione Apple. */
 private enum class Pane(val title: String, val subtitle: String) {
     ACCOUNT("Account", "Il tuo accesso e lo stato dell'abbonamento."),
+    PLAYBACK("Riproduzione", "Come si avviano i canali."),
     CATALOG("Catalogo", "Cosa vedere e come presentarlo."),
+    HIDDEN("Nascosti", "Canali e categorie tolti dagli elenchi: si rimostrano da qui."),
+    LIBRARY("Libreria", "Preferiti, Da vedere e cronologia."),
     ABOUT("Informazioni", "Versione e riconoscimenti."),
 }
+
+/** Le impostazioni del catalogo e ciò che serve per gestirle. */
+class CatalogSettings(
+    val hideSuperHigh: Boolean,
+    val onHideSuperHigh: (Boolean) -> Unit,
+    val hideAdult: Boolean,
+    val onHideAdult: (Boolean) -> Unit,
+    val channelCount: Int,
+    val movieCount: Int,
+    val seriesCount: Int,
+    val hiddenChannels: List<Channel>,
+    val onShowChannel: (Int) -> Unit,
+    val onShowAllChannels: () -> Unit,
+    val hiddenCategories: List<Category>,
+    val onShowCategory: (String) -> Unit,
+    val onShowAllCategories: () -> Unit,
+    val onReload: () -> Unit,
+)
+
+/** Azioni sulla libreria: [unwatchedFavorites] sono i film e le serie preferiti non ancora finiti. */
+class LibrarySettings(
+    val unwatchedFavorites: Int,
+    val onMoveUnwatched: () -> Unit,
+    val onClearHistory: () -> Unit,
+)
 
 /**
  * Menu a sinistra e contenuto a destra. La voce si apre appena ha il focus; destra (o OK) entra,
@@ -51,8 +87,8 @@ fun SettingsScreen(
     onRefresh: () -> Unit,
     onEdit: () -> Unit,
     onLogout: () -> Unit,
-    hideSuperHigh: Boolean,
-    onHideSuperHigh: (Boolean) -> Unit,
+    catalog: CatalogSettings,
+    library: LibrarySettings,
     update: UpdateState,
     onCheckUpdate: () -> Unit,
     onOpenUpdate: () -> Unit,
@@ -64,6 +100,7 @@ fun SettingsScreen(
     val contentFocus = remember { FocusRequester() }
     var inContent by remember { mutableStateOf(false) }
     val hasContent = true
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(verified) {
         withFrameNanos { }
@@ -93,7 +130,8 @@ fun SettingsScreen(
         // Da qui sinistra torna sempre alla voce del menu da cui si è partiti.
         val row = Modifier.focusProperties { if (verified) left = menuFocus.getValue(pane) }
         Column(
-            Modifier.weight(1f).padding(top = 24.dp, end = 48.dp).onFocusChanged { inContent = it.hasFocus },
+            Modifier.weight(1f).padding(top = 24.dp, end = 48.dp).onFocusChanged { inContent = it.hasFocus }
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(pane.title, style = MaterialTheme.typography.headlineLarge)
@@ -104,25 +142,185 @@ fun SettingsScreen(
             )
             when (pane) {
                 Pane.ACCOUNT -> Account(state, onRefresh, onEdit, onLogout, row, row.focusRequester(contentFocus))
-                Pane.CATALOG -> {
-                    TvRow(
-                        onClick = { onHideSuperHigh(!hideSuperHigh) },
-                        selected = true,
-                        modifier = row.focusRequester(contentFocus),
-                    ) {
-                        Text("Altissima qualità", Modifier.weight(1f))
-                        Text(if (hideSuperHigh) "Nascosta" else "Visibile")
-                    }
-                    Note(
-                        "Se è nascosta non compaiono canali, film e serie 4K, UHD, RAW e REMUX: utile con una " +
-                            "connessione lenta o un televisore non 4K. I preferiti e le altre tue liste restano " +
-                            "visibili. Vale solo per questo dispositivo.",
-                    )
-                }
+                Pane.PLAYBACK -> Playback(row.focusRequester(contentFocus))
+                Pane.CATALOG -> Catalog(
+                    catalog, row, row.focusRequester(contentFocus),
+                    onOpenHidden = {
+                        // Il focus passa dal menu alla voce, poi al suo contenuto: mai una riga a fuoco che sparisce.
+                        scope.launch {
+                            menuFocus.getValue(Pane.HIDDEN).requestFocus()
+                            withFrameNanos { }
+                            contentFocus.requestFocus()
+                        }
+                    },
+                )
+                Pane.HIDDEN -> HiddenChannels(catalog, row.focusRequester(contentFocus), row, contentFocus)
+                Pane.LIBRARY -> LibraryPane(library, row, row.focusRequester(contentFocus))
                 Pane.ABOUT -> About(update, onCheckUpdate, onOpenUpdate, row.focusRequester(contentFocus))
             }
         }
     }
+}
+
+@Composable
+private fun Toggle(label: String, value: String, onClick: () -> Unit, modifier: Modifier) {
+    TvRow(onClick = onClick, selected = true, modifier = modifier) {
+        Text(label, Modifier.weight(1f))
+        Text(value)
+    }
+}
+
+@Composable
+private fun Playback(first: Modifier) {
+    val context = LocalContext.current
+    val settings = remember { DeviceSettings(context) }
+    var seconds by remember { mutableIntStateOf(settings.liveTimeoutSeconds) }
+    Toggle(
+        "Attesa all'avvio di un canale", "$seconds secondi",
+        onClick = {
+            seconds = TIMEOUTS[(TIMEOUTS.indexOf(seconds) + 1) % TIMEOUTS.size]
+            settings.liveTimeoutSeconds = seconds
+        },
+        modifier = first,
+    )
+    Note(
+        "Quanto aspettare un canale che non parte prima di dire che non va. Un'attesa breve rende lo " +
+            "zapping più rapido; una più lunga lascia tempo ai canali lenti. Vale dal prossimo canale aperto.",
+    )
+}
+
+private val TIMEOUTS = listOf(8, 12, 15, 20, 30)
+
+@Composable
+private fun Catalog(
+    catalog: CatalogSettings,
+    row: Modifier,
+    first: Modifier,
+    onOpenHidden: () -> Unit,
+) {
+    var reloaded by remember { mutableStateOf(false) }
+    Toggle(
+        "Altissima qualità", if (catalog.hideSuperHigh) "Nascosta" else "Visibile",
+        { catalog.onHideSuperHigh(!catalog.hideSuperHigh) }, first,
+    )
+    Note(
+        "Se è nascosta non compaiono canali, film e serie 4K, UHD, RAW e REMUX: utile con una " +
+            "connessione lenta o un televisore non 4K. I preferiti e le altre tue liste restano " +
+            "visibili. Vale solo per questo dispositivo.",
+    )
+    Toggle(
+        "Contenuti per adulti", if (catalog.hideAdult) "Nascosti" else "Visibili",
+        { catalog.onHideAdult(!catalog.hideAdult) }, row,
+    )
+    Toggle("Canali e categorie nascosti", "${catalog.hiddenChannels.size + catalog.hiddenCategories.size}", onOpenHidden, row)
+    Toggle(
+        "Aggiorna catalogo", if (reloaded) "Avviato" else "",
+        onClick = {
+            reloaded = true
+            catalog.onReload()
+        },
+        modifier = row,
+    )
+    Detail("Canali", "${catalog.channelCount}")
+    Detail("Film", "${catalog.movieCount}")
+    Detail("Serie", "${catalog.seriesCount}")
+    Note(
+        "Per nascondere un canale o una categoria: nella lista tieni premuto OK e scegli «Nascondi canale» " +
+            "o «Nascondi categoria».",
+    )
+}
+
+/** Canali e categorie nascosti: si rimostrano uno alla volta o tutti insieme. «Mostra tutti» c'è sempre: tiene il focus. */
+@Composable
+private fun HiddenChannels(catalog: CatalogSettings, first: Modifier, row: Modifier, firstFocus: FocusRequester) {
+    val total = catalog.hiddenChannels.size + catalog.hiddenCategories.size
+    TvRow(
+        onClick = {
+            if (total > 0) {
+                catalog.onShowAllChannels()
+                catalog.onShowAllCategories()
+            }
+        },
+        selected = true,
+        modifier = first,
+    ) {
+        Text("Mostra tutti", Modifier.weight(1f))
+        Text("$total")
+    }
+    if (total == 0) {
+        Note(
+            "Niente di nascosto. Per nascondere un canale o una categoria: nella lista tieni premuto OK " +
+                "e scegli «Nascondi canale» o «Nascondi categoria».",
+        )
+    }
+    // La riga premuta esce dall'elenco: il focus va prima alla prima riga, sempre presente.
+    catalog.hiddenCategories.forEach { category ->
+        TvRow(
+            onClick = {
+                firstFocus.requestFocus()
+                catalog.onShowCategory(category.id)
+            },
+            modifier = row,
+        ) {
+            Text("Categoria · ${category.name}", Modifier.weight(1f), maxLines = 1)
+            Text("Mostra")
+        }
+    }
+    catalog.hiddenChannels.forEach { channel ->
+        TvRow(
+            onClick = {
+                firstFocus.requestFocus()
+                catalog.onShowChannel(channel.id)
+            },
+            modifier = row,
+        ) {
+            Text(channel.name, Modifier.weight(1f), maxLines = 1)
+            Text("Mostra")
+        }
+    }
+}
+
+@Composable
+private fun LibraryPane(library: LibrarySettings, row: Modifier, first: Modifier) {
+    var confirmMove by remember { mutableStateOf(false) }
+    var confirmClear by remember { mutableStateOf(false) }
+    val count = library.unwatchedFavorites
+    Toggle(
+        "Sposta in Da vedere i preferiti non visti",
+        when {
+            count == 0 -> "Nessuno"
+            confirmMove -> "Premi di nuovo: $count"
+            else -> "$count"
+        },
+        onClick = {
+            if (count == 0) return@Toggle
+            if (confirmMove) {
+                library.onMoveUnwatched()
+                confirmMove = false
+            } else {
+                confirmMove = true
+            }
+        },
+        modifier = first.onFocusChanged { if (!it.isFocused) confirmMove = false },
+    )
+    Note(
+        "Il cuore è per ciò che hai amato e guida i suggerimenti; il segnalibro per ciò che vuoi vedere. " +
+            "Questa azione sposta tra i Da vedere i film e le serie preferiti che non hai ancora finito.",
+    )
+    Toggle(
+        "Cancella cronologia e progressi",
+        if (confirmClear) "Premi di nuovo" else "",
+        onClick = {
+            if (confirmClear) {
+                library.onClearHistory()
+                confirmClear = false
+            } else {
+                confirmClear = true
+            }
+        },
+        modifier = row.onFocusChanged { if (!it.isFocused) confirmClear = false },
+    )
+    Note("Toglie canali recenti, Continua a guardare, visti e punti raggiunti. Preferiti e Da vedere restano.")
 }
 
 /** [first] è il modificatore della prima voce, [row] quello delle altre. */

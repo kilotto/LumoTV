@@ -52,6 +52,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun replayWatched(channelId: Int, programme: Programme, positionMillis: Long, finished: Boolean) =
         change { it.replayWatched(channelId, programme, positionMillis, finished) }
 
+    fun moveUnwatchedFavoritesToWatchlist() = change { it.moveUnwatchedFavoritesToWatchlist() }
+
+    fun clearHistory() = change { it.clearHistory() }
+
     fun remove(key: String) = change { it.without(key) }
 
     private fun change(edit: (Library) -> Library) {

@@ -21,8 +21,8 @@ android {
         applicationId = "it.michele.lumo"
         minSdk = 25
         targetSdk = 37
-        versionCode = 9
-        versionName = "1.2.5"
+        versionCode = 10
+        versionName = "1.2.6"
 
         // Copia separata per le prove (-PprovaSuffix), che non tocca i dati dell'app vera.
         if (project.hasProperty("provaSuffix")) applicationIdSuffix = ".prova"

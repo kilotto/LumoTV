@@ -36,11 +36,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import it.michele.lumo.data.catalog.ChannelLabel
+import it.michele.lumo.data.catalog.Guide
 import it.michele.lumo.data.xtream.Channel
 import it.michele.lumo.data.xtream.Programme
 import it.michele.lumo.player.LivePlayer
 import it.michele.lumo.player.PlaybackState
 import it.michele.lumo.ui.components.LumoButton
+import it.michele.lumo.ui.components.Option
+import it.michele.lumo.ui.components.OptionsMenu
 import it.michele.lumo.ui.components.rememberNow
 import kotlinx.coroutines.delay
 
@@ -61,6 +65,11 @@ fun PlayerScreen(
     epg: Map<Int, List<Programme>>,
     loadEpg: suspend (Int) -> Unit,
     onGuide: (Int) -> Unit,
+    /** Le versioni dello stesso canale (HD, FHD…), cercate solo quando serve. */
+    loadVariants: suspend (Channel) -> List<Channel>,
+    onSwitch: (Int) -> Unit,
+    /** Il programma in onda dall'inizio, dal Replay. */
+    onRestart: (Channel, Programme) -> Unit,
     guideOpen: Boolean,
     guide: @Composable () -> Unit,
 ) {
@@ -72,6 +81,12 @@ fun PlayerScreen(
     val notice = if (noticeFlow != null) noticeFlow.collectAsStateWithLifecycle().value else null
 
     var listOpen by remember { mutableStateOf(false) }
+    // Menu del canale (secondo OK) e, da lì, la scelta della qualità.
+    var menu by remember { mutableStateOf(PlayerMenu.NONE) }
+    var variants by remember(channel.id) { mutableStateOf<List<Channel>?>(null) }
+    LaunchedEffect(channel.id, menu != PlayerMenu.NONE) {
+        if (menu != PlayerMenu.NONE && variants == null) variants = loadVariants(channel)
+    }
     var infoRequest by remember { mutableIntStateOf(0) }
     var infoVisible by remember { mutableStateOf(true) }
     LaunchedEffect(channel.id, infoRequest) {
@@ -98,7 +113,7 @@ fun PlayerScreen(
         Modifier
             .fillMaxSize()
             .onPreviewKeyEvent { event ->
-                if (listOpen || guideOpen) return@onPreviewKeyEvent false
+                if (listOpen || guideOpen || menu != PlayerMenu.NONE) return@onPreviewKeyEvent false
                 val action: (() -> Unit)? = when (event.key) {
                     Key.DirectionDown, Key.ChannelUp -> ({ onZap(1) })
                     Key.DirectionUp, Key.ChannelDown -> ({ onZap(-1) })
@@ -106,7 +121,9 @@ fun PlayerScreen(
                     Key.DirectionRight -> if (failed == null) ({ onGuide(index) }) else null
                     Key.Menu -> ({ onGuide(index) })
                     // Con un errore a schermo, OK preme il pulsante a fuoco.
-                    Key.DirectionCenter, Key.Enter -> if (failed == null) ({ infoRequest++ }) else null
+                    // Il primo OK mostra le informazioni; con le informazioni già a schermo apre il menu.
+                    Key.DirectionCenter, Key.Enter ->
+                        if (failed == null) ({ if (infoVisible) menu = PlayerMenu.MAIN else infoRequest++ }) else null
                     else -> null
                 }
                 if (action == null) return@onPreviewKeyEvent false
@@ -153,6 +170,7 @@ fun PlayerScreen(
                 programmes = epg[channel.id],
                 now = now,
                 streamInfo = streamInfo,
+                hint = "OK · Opzioni",
                 modifier = Modifier.align(Alignment.BottomStart),
             )
         }
@@ -199,9 +217,38 @@ fun PlayerScreen(
                     },
             )
         }
+        val found = variants
+        if (menu == PlayerMenu.MAIN && found != null && !guideOpen) {
+            val current = epg[channel.id]?.let { Guide.now(it, now) }
+            val options = listOfNotNull(
+                Option("Dall'inizio") { onRestart(channel, current!!) }
+                    .takeIf { channel.hasArchive && current != null && current.start < now },
+                Option("Qualità") { menu = PlayerMenu.QUALITY }.takeIf { found.size > 1 },
+                Option("Guida TV") { onGuide(index) },
+                Option("Informazioni") { infoRequest++ },
+            )
+            OptionsMenu(channel.name, options, onChoose = { it.action() }, onClose = { menu = PlayerMenu.NONE })
+        }
+        if (menu == PlayerMenu.QUALITY && found != null && !guideOpen) {
+            val labels = found.map { ChannelLabel.parse(it.name).tagsText(it.name) }
+            val options = found.mapIndexed { i, variant ->
+                // Due versioni con la stessa etichetta (categorie diverse): si distinguono dal nome intero.
+                val label = if (labels.count { it == labels[i] } > 1) "${labels[i]}  ·  ${variant.name}" else labels[i]
+                Option(if (variant.id == channel.id) "✓  $label" else label) { onSwitch(variant.id) }
+            }
+            OptionsMenu(
+                "Qualità",
+                options,
+                onChoose = { it.action() },
+                onClose = { menu = PlayerMenu.NONE },
+                initial = found.indexOfFirst { it.id == channel.id }.coerceAtLeast(0),
+            )
+        }
         if (guideOpen) guide()
     }
 }
+
+private enum class PlayerMenu { NONE, MAIN, QUALITY }
 
 private const val EPG_SETTLE_MILLIS = 600L
 private const val INFO_MILLIS = 5_000L

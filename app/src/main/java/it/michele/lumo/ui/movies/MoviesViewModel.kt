@@ -156,11 +156,12 @@ class MoviesViewModel(application: Application) : AndroidViewModel(application) 
     private suspend fun buildCatalog() {
         val (categories, titles) = source ?: return
         val hide = settings.hideSuperHigh
+        val adult = settings.hideAdult
         val catalog = withContext(Dispatchers.Default) {
-            TitleCatalog.build(categories, titles, "Aggiunti di recente", "Tutti i film", hideSuperHigh = hide)
+            TitleCatalog.build(categories, titles, "Aggiunti di recente", "Tutti i film", hideSuperHigh = hide, hideAdult = adult)
         }
         // Impostazione cambiata nel frattempo: ci pensa la ricostruzione partita con quella nuova.
-        if (hide != settings.hideSuperHigh) return
+        if (hide != settings.hideSuperHigh || adult != settings.hideAdult) return
         _state.update { state ->
             val known = catalog.categories.any { it.id == state.categoryId }
             val account = credentials
@@ -175,6 +176,13 @@ class MoviesViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /** Dopo un cambio nelle impostazioni, senza riscaricare. */
+    /** Cancella il punto raggiunto in tutti i film. */
+    fun clearProgress() {
+        val account = credentials ?: return
+        store.clear(account)
+        _state.update { it.copy(progress = emptyMap()) }
+    }
+
     fun applySettings() {
         closeAll()
         rebuildJob?.cancel()

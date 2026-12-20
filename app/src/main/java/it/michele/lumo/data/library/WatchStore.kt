@@ -20,6 +20,12 @@ class WatchStore(context: Context) {
         }.toMap()
     }
 
+    /** Via il punto raggiunto in tutti i film di [account]. */
+    fun clear(account: XtreamCredentials) {
+        val prefix = accountPrefix(account)
+        preferences.edit().apply { preferences.all.keys.filter { it.startsWith(prefix) }.forEach(::remove) }.apply()
+    }
+
     /** [progress] null = non più visto. */
     fun save(account: XtreamCredentials, movieId: Int, progress: WatchProgress?) {
         val key = accountPrefix(account) + movieId

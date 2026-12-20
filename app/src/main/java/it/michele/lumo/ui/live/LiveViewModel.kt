@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import it.michele.lumo.data.DeviceSettings
+import it.michele.lumo.data.catalog.ChannelLabel
 import it.michele.lumo.data.catalog.Guide
 import it.michele.lumo.data.catalog.GuideGrid
 import it.michele.lumo.data.catalog.LiveCatalog
@@ -46,6 +47,10 @@ data class LiveState(
     val favorites: List<Int> = emptyList(),
     /** Impostazione del dispositivo. */
     val hideSuperHigh: Boolean = false,
+    val hideAdult: Boolean = true,
+    /** Canali nascosti dall'utente. */
+    val hidden: Set<Int> = emptySet(),
+    val hiddenCategories: Set<String> = emptySet(),
 ) {
     val channels: List<Channel>
         get() = when {
@@ -95,7 +100,11 @@ class LiveViewModel(application: Application) : AndroidViewModel(application) {
     /** Ciò che ha mandato il server: serve a rifare il catalogo quando cambia un'impostazione. */
     private var source: Pair<List<Category>, List<Channel>>? = null
 
-    private val _state = MutableStateFlow(LiveState(hideSuperHigh = settings.hideSuperHigh))
+    private val _state = MutableStateFlow(
+        LiveState(hideSuperHigh = settings.hideSuperHigh, hideAdult = settings.hideAdult, hidden = settings.hiddenChannels,
+            hiddenCategories = settings.hiddenCategories,
+        ),
+    )
     val state: StateFlow<LiveState> = _state.asStateFlow()
 
     /** Scarica il catalogo una volta per account. Restituisce lo scaricamento, per chi vuole aspettarlo. */
@@ -109,6 +118,9 @@ class LiveViewModel(application: Application) : AndroidViewModel(application) {
             lastChannelId = preferences.getInt(KEY_CHANNEL, -1).takeIf { it >= 0 },
             favorites = _state.value.favorites,
             hideSuperHigh = _state.value.hideSuperHigh,
+            hideAdult = _state.value.hideAdult,
+            hidden = _state.value.hidden,
+            hiddenCategories = _state.value.hiddenCategories,
         )
         reload()
         return job
@@ -176,15 +188,21 @@ class LiveViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Con 10-20mila canali costa quasi un secondo: mai sul thread dell'interfaccia. */
+    @Suppress("UNCHECKED_CAST")
     private suspend fun buildCatalog() {
         val (categories, channels) = source ?: return
         while (true) {
-            val hide = _state.value.hideSuperHigh
+            val filter = _state.value.let { listOf(it.hideSuperHigh, it.hideAdult, it.hidden, it.hiddenCategories) }
             val catalog = withContext(Dispatchers.Default) {
-                LiveCatalog.build(categories, channels, hideSuperHigh = hide)
+                LiveCatalog.build(
+                    categories, channels,
+                    hideAdult = filter[1] as Boolean, hideSuperHigh = filter[0] as Boolean,
+                    hiddenIds = filter[2] as Set<Int>,
+                    hiddenCategoryIds = filter[3] as Set<String>,
+                )
             }
             // Impostazione cambiata nel frattempo: si rifà con quella nuova.
-            if (hide != _state.value.hideSuperHigh) continue
+            if (filter != _state.value.let { listOf(it.hideSuperHigh, it.hideAdult, it.hidden, it.hiddenCategories) }) continue
             _state.update { state ->
                 val known = catalog.categories.any { it.id == state.categoryId }
                 state.copy(catalog = catalog, categoryId = if (known) state.categoryId else LiveCatalog.ALL_ID)
@@ -193,15 +211,64 @@ class LiveViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setHideSuperHigh(hide: Boolean) {
-        settings.hideSuperHigh = hide
+    fun setHideSuperHigh(hide: Boolean) = refilter { settings.hideSuperHigh = hide; it.copy(hideSuperHigh = hide) }
+
+    fun setHideAdult(hide: Boolean) = refilter { settings.hideAdult = hide; it.copy(hideAdult = hide) }
+
+    /** Nasconde un canale dagli elenchi (resta nei preferiti). */
+    fun hideChannel(id: Int) = refilter {
+        val next = it.hidden + id
+        settings.hiddenChannels = next
+        it.copy(hidden = next)
+    }
+
+    fun showChannel(id: Int) = refilter {
+        val next = it.hidden - id
+        settings.hiddenChannels = next
+        it.copy(hidden = next)
+    }
+
+    /** Nasconde una categoria dagli elenchi (i suoi canali preferiti restano). */
+    fun hideCategory(id: String) = refilter {
+        val next = it.hiddenCategories + id
+        settings.hiddenCategories = next
+        it.copy(hiddenCategories = next)
+    }
+
+    fun showCategory(id: String) = refilter {
+        val next = it.hiddenCategories - id
+        settings.hiddenCategories = next
+        it.copy(hiddenCategories = next)
+    }
+
+    fun showAllCategories() = refilter { settings.hiddenCategories = emptySet(); it.copy(hiddenCategories = emptySet()) }
+
+    fun showAllChannels() = refilter { settings.hiddenChannels = emptySet(); it.copy(hidden = emptySet()) }
+
+    /** Cambia un filtro e rifà il catalogo; durante lo scaricamento lo farà alla fine con il filtro nuovo. */
+    private fun refilter(change: (LiveState) -> LiveState) {
         backToList()
-        _state.update { it.copy(hideSuperHigh = hide) }
-        // Durante lo scaricamento il catalogo si costruirà alla fine, con l'impostazione nuova.
+        _state.update(change)
         if (_state.value.catalog != null) {
             rebuildJob?.cancel()
             rebuildJob = viewModelScope.launch { buildCatalog() }
         }
+    }
+
+    /** Le versioni dello stesso canale (HD, FHD…) tra quelle in elenco. Costa: lontano dal thread dell'interfaccia. */
+    suspend fun variantsOf(channel: Channel): List<Channel> = withContext(Dispatchers.Default) {
+        val catalog = _state.value.catalog ?: return@withContext emptyList()
+        ChannelLabel.variants(channel, catalog.channels(LiveCatalog.ALL_ID))
+    }
+
+    /** Passa a un'altra versione del canale in onda; se non è nella categoria a schermo si va su Tutti i canali. */
+    fun switchTo(channelId: Int) {
+        var index = _state.value.channels.indexOfFirst { it.id == channelId }
+        if (index < 0) {
+            selectCategory(LiveCatalog.ALL_ID)
+            index = _state.value.channels.indexOfFirst { it.id == channelId }
+        }
+        if (index >= 0) play(index)
     }
 
     fun selectCategory(id: String) = _state.update { it.copy(categoryId = id) }
@@ -342,6 +409,11 @@ class LiveViewModel(application: Application) : AndroidViewModel(application) {
     /** La diretta si ferma e parte il Replay; alla fine si torna alla guida. */
     fun startReplay(programme: Programme) {
         val channel = _state.value.guide?.channel ?: return
+        startReplay(channel, programme)
+    }
+
+    /** Dal player: il programma in onda dall'inizio. */
+    fun startReplay(channel: Channel, programme: Programme) {
         _state.update { it.copy(replay = ReplayState(channel, programme), playing = null, fullscreen = false) }
     }
 

@@ -18,6 +18,10 @@
 - Il video non parte mai da solo: dopo il tasto Home o lo standby si torna alla lista canali
 - Un canale entra nei recenti dopo 10 secondi di visione (così lo zapping non li riempie)
 - La lista canali aperta dal player (sinistra) è semitrasparente: pannello con sfumatura da sinistra e righe al 55% (`ChannelList(translucent = true)`), così il video resta visibile (20/12/2026)
+- Player, menu del canale (20/12/2026): il primo OK mostra le informazioni (con «OK · Opzioni»), un secondo OK con le informazioni a schermo apre il menu: «Dall'inizio» (solo con Replay e programma già iniziato, avvia `LiveViewModel.startReplay(channel, programme)`), «Qualità», «Guida TV», «Informazioni»
+- Qualità: le versioni dello stesso canale (HD, FHD, HEVC…) sono canali separati del catalogo; si riconoscono dal nome pulito (`data/catalog/ChannelLabel`, porting di `ChannelLabel.swift`), niente canali «+1/+2 h», ordine da SD a 4K, doppioni distinti dal nome intero. Il cambio ferma e riapre lo stream (una sola connessione); se la versione non è nella categoria a schermo si passa a Tutti i canali. La ricerca delle versioni parte solo all'apertura del menu (prefiltro sulla parola più lunga)
+- Nascondere un canale: tenere premuto OK → «Nascondi canale» (non dai Preferiti). Esce da elenchi, guida e ricerca ma resta nei Preferiti; si rimostra da Impostazioni → Canali nascosti. Salvato per dispositivo in `DeviceSettings.hiddenChannels`
+- Nascondere una categoria (21/12/2026): tenere premuto OK su una categoria del fornitore (non Preferiti né Tutti i canali) → «Nascondi categoria». Esce dagli elenchi con i suoi canali, che restano nei Preferiti; il focus passa alla categoria vicina prima che la riga sparisca. Si rimostra da Impostazioni → Nascosti. Salvata per dispositivo in `DeviceSettings.hiddenCategories`. `LiveViewModel.load` deve copiare `hiddenCategories` quando ricrea lo stato (era il bug trovato in prova)
 - I numeri dei canali non si mostrano (il telecomando Fire TV non li digita)
 
 ## Grafica della TV in diretta (bozza A «righe»)

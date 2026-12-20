@@ -35,6 +35,13 @@ class EpisodeStore(context: Context) {
         }.apply()
     }
 
+    /** Via il punto raggiunto in tutti gli episodi di [account] e le serie «ultimo episodio». */
+    fun clear(account: XtreamCredentials) {
+        val prefix = accountPrefix(account)
+        progress.edit().apply { progress.all.keys.filter { it.startsWith(prefix) }.forEach(::remove) }.apply()
+        last.edit().apply { last.all.keys.filter { it.startsWith(prefix) }.forEach(::remove) }.apply()
+    }
+
     fun saveLast(account: XtreamCredentials, seriesId: Int, episodeId: String) {
         last.edit().putString(accountPrefix(account) + seriesId, episodeId).apply()
     }

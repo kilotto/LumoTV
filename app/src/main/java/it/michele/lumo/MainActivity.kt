@@ -40,6 +40,7 @@ import it.michele.lumo.ui.movies.MoviesViewModel
 import it.michele.lumo.ui.series.SeriesArea
 import it.michele.lumo.ui.series.SeriesViewModel
 import it.michele.lumo.data.catalog.LiveCatalog
+import it.michele.lumo.data.catalog.TitleCatalog
 import it.michele.lumo.ui.guide.GuideCategory
 import it.michele.lumo.ui.guide.GuideScreen
 import androidx.activity.ComponentActivity
@@ -69,6 +70,8 @@ import it.michele.lumo.ui.AppViewModel
 import it.michele.lumo.ui.Screen
 import it.michele.lumo.ui.home.HomeScreen
 import it.michele.lumo.ui.home.Section
+import it.michele.lumo.ui.settings.CatalogSettings
+import it.michele.lumo.ui.settings.LibrarySettings
 import it.michele.lumo.ui.settings.SettingsScreen
 import it.michele.lumo.ui.login.LoginScreen
 import it.michele.lumo.ui.theme.LumoTheme
@@ -283,6 +286,8 @@ class MainActivity : ComponentActivity() {
         if (home.account == null || section == Section.SETTINGS) {
             BackHandler(enabled = home.account != null) { goHome() }
             val live by liveViewModel.state.collectAsStateWithLifecycle()
+            val settingsMovies by moviesViewModel.state.collectAsStateWithLifecycle()
+            val settingsSeries by seriesViewModel.state.collectAsStateWithLifecycle()
             SettingsScreen(
                 state = home,
                 onRefresh = viewModel::refresh,
@@ -294,12 +299,39 @@ class MainActivity : ComponentActivity() {
                 update = update,
                 onCheckUpdate = updateViewModel::checkNow,
                 onOpenUpdate = updateViewModel::open,
-                hideSuperHigh = live.hideSuperHigh,
-                onHideSuperHigh = { hide ->
-                    liveViewModel.setHideSuperHigh(hide)
-                    moviesViewModel.applySettings()
-                    seriesViewModel.applySettings()
-                },
+                catalog = CatalogSettings(
+                    hideSuperHigh = live.hideSuperHigh,
+                    onHideSuperHigh = { hide ->
+                        liveViewModel.setHideSuperHigh(hide)
+                        moviesViewModel.applySettings()
+                        seriesViewModel.applySettings()
+                    },
+                    hideAdult = live.hideAdult,
+                    onHideAdult = { hide ->
+                        liveViewModel.setHideAdult(hide)
+                        moviesViewModel.applySettings()
+                        seriesViewModel.applySettings()
+                    },
+                    channelCount = live.catalog?.channels(LiveCatalog.ALL_ID)?.size ?: 0,
+                    movieCount = settingsMovies.catalog?.titlesIn(TitleCatalog.ALL_ID)?.size ?: 0,
+                    seriesCount = settingsSeries.catalog?.titlesIn(TitleCatalog.ALL_ID)?.size ?: 0,
+                    hiddenChannels = live.catalog?.hidden.orEmpty(),
+                    onShowChannel = liveViewModel::showChannel,
+                    onShowAllChannels = liveViewModel::showAllChannels,
+                    hiddenCategories = live.catalog?.hiddenCategories.orEmpty(),
+                    onShowCategory = liveViewModel::showCategory,
+                    onShowAllCategories = liveViewModel::showAllCategories,
+                    onReload = { home.credentials?.let { scope.launch { refreshCatalogs(it) } } },
+                ),
+                library = LibrarySettings(
+                    unwatchedFavorites = library.unwatchedFavorites,
+                    onMoveUnwatched = libraryViewModel::moveUnwatchedFavoritesToWatchlist,
+                    onClearHistory = {
+                        libraryViewModel.clearHistory()
+                        moviesViewModel.clearProgress()
+                        seriesViewModel.clearProgress()
+                    },
+                ),
             )
             return
         }

@@ -82,6 +82,8 @@ fun LiveInfo(
     now: Long,
     streamInfo: String,
     modifier: Modifier = Modifier,
+    /** Promemoria dei tasti, accanto all'ora. */
+    hint: String? = null,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val current = programmes?.let { Guide.now(it, now) }
@@ -108,6 +110,7 @@ fun LiveInfo(
                     )
                     if (channel.hasArchive) Label("Replay")
                     streamInfo.split("·").map { it.trim() }.filter { it.isNotEmpty() }.forEach { Label(it) }
+                    if (hint != null) Text(hint, style = MaterialTheme.typography.labelMedium, color = muted)
                     Text(
                         clockTime(now),
                         style = MaterialTheme.typography.titleMedium,

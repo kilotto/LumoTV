@@ -32,12 +32,14 @@ fun CategoryRow(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
     @DrawableRes icon: Int? = null,
     divider: Boolean = false,
 ) {
     Column {
         TvRow(
             onClick = onClick,
+            onLongClick = onLongClick,
             modifier = modifier.padding(horizontal = 4.dp),
             selected = selected,
             selectedColor = SelectedOnPanel,

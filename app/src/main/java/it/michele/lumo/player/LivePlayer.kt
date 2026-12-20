@@ -1,6 +1,7 @@
 package it.michele.lumo.player
 
 import android.content.Context
+import it.michele.lumo.data.DeviceSettings
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.C
@@ -71,6 +72,7 @@ class LivePlayer(
     val seekTarget: StateFlow<Long?> = _seekTarget.asStateFlow()
 
     private val preferences = context.getSharedPreferences("replay", Context.MODE_PRIVATE)
+    private val liveStallMillis = DeviceSettings(context).liveTimeoutSeconds * 1000L
     private var replay: ReplayRequest? = null
     /** Nel Replay, da che punto del programma parte lo stream aperto. */
     private var baseMillis = 0L
@@ -259,7 +261,7 @@ class LivePlayer(
         stableJob?.cancel()
         stallJob?.cancel()
         stallJob = scope.launch {
-            delay(STALL_MILLIS)
+            delay(if (replay == null) liveStallMillis else STALL_MILLIS)
             onFailure(null)
         }
     }
