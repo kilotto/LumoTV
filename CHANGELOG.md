@@ -4,7 +4,7 @@ Una sezione per release, la più recente in alto. Date e commit di codice sono q
 Si aggiorna a ogni release, insieme alla riga in `docs/distribuzione.md`.
 
 ## 1.2.6 (codice 10), 21/12/2026
-Commit `HASH`
+Commit `5a28cd6`
 - Player live: un secondo OK con le informazioni a schermo apre il menu del canale: «Dall'inizio» (con Replay), «Qualità» (cambia versione HD/FHD/HEVC senza uscire), «Guida TV», «Informazioni»
 - TV: «Nascondi canale» e «Nascondi categoria» (tieni premuto OK); si rimostrano da Impostazioni → Nascosti. I Preferiti restano
 - Impostazioni come nella versione Apple: Riproduzione (attesa all'avvio di un canale), Catalogo (Altissima qualità, Contenuti per adulti, Aggiorna catalogo, conteggi), Nascosti, Libreria (sposta i preferiti non visti in Da vedere, cancella cronologia e progressi)
