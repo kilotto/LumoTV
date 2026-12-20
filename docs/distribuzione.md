@@ -41,3 +41,4 @@ Controllo installazioni con approvazione, aggiunto con un aggiornamento normale:
 - **Fatto 19/12/2026**: release v1.2.4 (codice 8) pubblicata (aggiornamento obbligatorio dopo 7 giorni, «Da vedere» prima di «Preferiti»). Primo `versione.json` con `published`. Il commit di codice è `fd6473f`.
 - **Fatto 21/12/2026**: release v1.2.6 (codice 10) pubblicata (menu del player con «Dall'inizio» e «Qualità», «Nascondi canale» e «Nascondi categoria», Impostazioni allargate come nella versione Apple). Il commit di codice è `5a28cd6`.
 - **Fatto 20/12/2026**: release v1.2.5 (codice 9) pubblicata (lista canali del player semitrasparente, «Adesso in TV» solo preferiti, tolta la riga «Canali recenti» dalla Home). Il commit di codice è `22c820d`.
+- **Fatto 21/12/2026**: release v1.2.7 (codice 11) pubblicata (cambio categoria dall'anteprima Live senza fermare il video). Il commit di codice è `3052044`.

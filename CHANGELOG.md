@@ -3,6 +3,10 @@
 Una sezione per release, la più recente in alto. Date e commit di codice sono quelli di `git log`.
 Si aggiorna a ogni release, insieme alla riga in `docs/distribuzione.md`.
 
+## 1.2.7 (codice 11), 21/12/2026
+Commit `3052044`
+- TV in anteprima: sopra i canali c'è il nome della categoria; ▲ dal primo canale e OK aprono il menu per cambiarla senza fermare il video
+
 ## 1.2.6 (codice 10), 21/12/2026
 Commit `5a28cd6`
 - Player live: un secondo OK con le informazioni a schermo apre il menu del canale: «Dall'inizio» (con Replay), «Qualità» (cambia versione HD/FHD/HEVC senza uscire), «Guida TV», «Informazioni»
