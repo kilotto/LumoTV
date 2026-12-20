@@ -4,7 +4,7 @@ Una sezione per release, la più recente in alto. Date e commit di codice sono q
 Si aggiorna a ogni release, insieme alla riga in `docs/distribuzione.md`.
 
 ## 1.2.5 (codice 9), 20/12/2026
-Commit `0d7d2ee`
+Commit `22c820d`
 - Player: la lista canali (sinistra) è semitrasparente e lascia vedere il video
 - Home: «Adesso in TV» mostra solo i canali preferiti, nell'ordine salvato; la riga «Canali recenti» è tolta dalla Home
 
