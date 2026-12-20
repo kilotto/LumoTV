@@ -73,6 +73,8 @@ fun ChannelList(
     movingId: Int? = null,
     /** Lista a tutta larghezza, con il programma successivo in una colonna. */
     wide: Boolean = false,
+    /** Righe semitrasparenti, per la lista sopra il video del player. */
+    translucent: Boolean = false,
 ) {
     var focusedId by remember { mutableStateOf<Int?>(null) }
     val now = rememberNow()
@@ -101,6 +103,7 @@ fun ChannelList(
                 focused = channel.id == focusedId,
                 selected = channel.id == selectedId,
                 wide = wide,
+                translucent = translucent,
                 moving = channel.id == movingId,
                 favorite = channel.id in favorites,
                 replay = showReplayMark && channel.hasArchive,
@@ -130,6 +133,7 @@ private fun ChannelRow(
     focused: Boolean,
     selected: Boolean,
     wide: Boolean,
+    translucent: Boolean,
     moving: Boolean,
     favorite: Boolean,
     replay: Boolean,
@@ -139,7 +143,7 @@ private fun ChannelRow(
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(10.dp)
-    val container = if (selected) SelectedOnPanel else colors.surface
+    val container = (if (selected) SelectedOnPanel else colors.surface).let { if (translucent) it.copy(alpha = 0.55f) else it }
     val current = programmes?.let { Guide.now(it, now) }
     val next = programmes?.let { Guide.next(it, now) }?.takeIf { focused }
     Surface(

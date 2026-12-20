@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -168,6 +169,7 @@ fun PlayerScreen(
                 listState = listState,
                 targetIndex = opened,
                 targetFocus = listFocus,
+                translucent = true,
                 selectedId = channel.id,
                 epg = epg,
                 loadEpg = loadEpg,
@@ -178,7 +180,11 @@ fun PlayerScreen(
                 modifier = Modifier
                     .width(420.dp)
                     .fillMaxHeight()
-                    .background(Color(0xF208161F))
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color(0xB808161F), Color(0x9908161F), Color(0x0008161F)),
+                        ),
+                    )
                     .padding(start = 32.dp, end = 8.dp)
                     .onPreviewKeyEvent { event ->
                         // Destra chiude; sinistra non deve portare il focus fuori dalla lista.

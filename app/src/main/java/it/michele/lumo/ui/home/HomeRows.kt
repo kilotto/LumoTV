@@ -199,12 +199,6 @@ fun homeRows(
     return listOf(
         HomeRow("continue", "Continua a guardare", library.continuing.mapNotNull(::continueCard)),
         HomeRow(
-            "recent", "Canali recenti",
-            library.recentChannels.filter { live?.isListed(it) == true }.mapNotNull { live?.channel(it) }
-                .map { cards.channel(it, false) },
-            wide = true,
-        ),
-        HomeRow(
             "channels", "Canali preferiti",
             library.ids(SavedList.FAVORITES, SavedKind.CHANNEL).mapNotNull { live?.channel(it) }
                 .map { cards.channel(it, true) },
@@ -239,13 +233,14 @@ fun homeRows(
 }
 
 /**
- * L'ordine della Home: in alto «Adesso in TV», con i canali recenti seguiti dai preferiti che non ci
- * sono già; poi Continua a guardare e il resto.
+ * L'ordine della Home: in alto «Adesso in TV», con i canali preferiti nell'ordine salvato;
+ * poi Continua a guardare e il resto.
  */
 fun scheduleRows(rows: List<HomeRow>): List<HomeRow> {
-    val channels = listOf("recent", "channels")
-    val cards = channels.flatMap { id -> rows.firstOrNull { it.id == id }?.cards.orEmpty() }.distinctBy { it.key }
-    // Un nome di riga fisso: il riquadro si ritrova anche quando nasce la prima riga dei recenti.
+    // «Adesso in TV» ha solo i preferiti, nell'ordine in cui sono salvati (quello della lista TV).
+    val channels = listOf("channels")
+    val cards = rows.firstOrNull { it.id == "channels" }?.cards.orEmpty()
+    // Un nome di riga fisso: il riquadro si ritrova anche quando nasce il primo preferito.
     val rest = rows.filter { it.id !in channels }
     // Senza canali la riga resta, con l'invito: così si capisce da dove nasce. Non da sola, durante i caricamenti.
     val now = when {

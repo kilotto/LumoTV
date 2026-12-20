@@ -3,6 +3,11 @@
 Una sezione per release, la più recente in alto. Date e commit di codice sono quelli di `git log`.
 Si aggiorna a ogni release, insieme alla riga in `docs/distribuzione.md`.
 
+## 1.2.5 (codice 9), 20/12/2026
+Commit `0d7d2ee`
+- Player: la lista canali (sinistra) è semitrasparente e lascia vedere il video
+- Home: «Adesso in TV» mostra solo i canali preferiti, nell'ordine salvato; la riga «Canali recenti» è tolta dalla Home
+
 ## 1.2.4 (codice 8), 19/12/2026
 Commit `fd6473f`
 - Aggiornamento obbligatorio: se la versione nuova è stata pubblicata da più di 7 giorni, la schermata di aggiornamento non si può rimandare («Aggiorna ora» oppure «Esci da Lumo»). `versione.json` ora contiene la data di pubblicazione (`published`), quindi vale dalla prima release che la include

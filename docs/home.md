@@ -13,7 +13,7 @@
 ## Direzione grafica
 
 - Home **«Palinsesto»** (bozza B) scelta sulla TV; «Eclissi» è stata tolta, non riproporla
-- Home (`ui/home/Schedule.kt`): barra a sinistra stretta (84 dp, icone con scritta, l'ora in fondo; riquadro del focus 52 dp al centro, con 16 dp per parte: i margini devono restare uguali), «Adesso in TV» in alto (canali recenti, poi i preferiti che mancano; senza recenti solo i preferiti), loghi dei canali su riquadro **avorio** staccato dal bordo (i loghi rossi sul grigio si perdevano)
+- Home (`ui/home/Schedule.kt`): barra a sinistra stretta (84 dp, icone con scritta, l'ora in fondo; riquadro del focus 52 dp al centro, con 16 dp per parte: i margini devono restare uguali), «Adesso in TV» in alto (solo i canali preferiti, nell'ordine salvato; la riga «Canali recenti» è tolta dalla Home dal 20/12/2026, i recenti restano nella categoria della TV), loghi dei canali su riquadro **avorio** staccato dal bordo (i loghi rossi sul grigio si perdevano)
 - Entrando nella barra con ◀ (o con Indietro dalle righe) si parte sempre da TV; tornando da una sezione il focus resta sulla sezione
 - Il resto della grafica si fa con conferma dell'utente a ogni passo. Mockup approvati (tutte le varianti A): https://claude.ai/artifact/CtQGbaroY8VWrd4wiQrrHL
 - Griglia: in testa il titolo a fuoco (anno, voto, qualità, punto raggiunto; niente trama, per non interrogare il server a ogni spostamento), 5 colonne. Il titolo c'è solo con il focus sulle locandine: sulle categorie la testata resta vuota

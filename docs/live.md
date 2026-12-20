@@ -17,6 +17,7 @@
 - Ogni riga della lista mostra «Ora: …»; la guida si chiede solo per le righe a schermo, una alla volta
 - Il video non parte mai da solo: dopo il tasto Home o lo standby si torna alla lista canali
 - Un canale entra nei recenti dopo 10 secondi di visione (così lo zapping non li riempie)
+- La lista canali aperta dal player (sinistra) è semitrasparente: pannello con sfumatura da sinistra e righe al 55% (`ChannelList(translucent = true)`), così il video resta visibile (20/12/2026)
 - I numeri dei canali non si mostrano (il telecomando Fire TV non li digita)
 
 ## Grafica della TV in diretta (bozza A «righe»)

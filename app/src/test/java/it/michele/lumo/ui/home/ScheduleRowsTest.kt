@@ -11,13 +11,13 @@ class ScheduleRowsTest {
     private fun keys(rows: List<HomeRow>) = rows.first().cards.map { it.key }
 
     @Test
-    fun `recenti e poi i preferiti che mancano`() {
+    fun `adesso in tv ha solo i preferiti, nel loro ordine`() {
         val result = scheduleRows(
-            listOf(row("continue", "m1"), row("recent", "c3", "c1"), row("channels", "c1", "c2"), row("new-movies", "m2")),
+            listOf(row("continue", "m1"), row("channels", "c2", "c1"), row("new-movies", "m2")),
         )
         assertEquals(listOf("now", "continue", "new-movies"), result.map { it.id })
         assertEquals("Adesso in TV", result.first().title)
-        assertEquals(listOf("c3", "c1", "c2"), keys(result))
+        assertEquals(listOf("c2", "c1"), keys(result))
     }
 
     @Test
