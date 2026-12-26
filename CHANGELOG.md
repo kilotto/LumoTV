@@ -3,6 +3,10 @@
 Una sezione per release, la più recente in alto. Date e commit di codice sono quelli di `git log`.
 Si aggiorna a ogni release, insieme alla riga in `docs/distribuzione.md`.
 
+## 1.2.8 (codice 12), 26/12/2026
+Commit `5ec34b3`
+- Fire TV con Fire OS 7 o precedenti (provato su Stick Lite): corretto il video che si fermava subito dopo l'avvio di un canale, con l'audio che continuava
+
 ## 1.2.7 (codice 11), 21/12/2026
 Commit `f6861d8`
 - TV in anteprima: sopra i canali c'è il nome della categoria; ▲ dal primo canale e OK aprono il menu per cambiarla senza fermare il video
