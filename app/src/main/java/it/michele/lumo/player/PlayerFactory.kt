@@ -1,6 +1,7 @@
 package it.michele.lumo.player
 
 import android.content.Context
+import android.os.Build
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
@@ -29,10 +30,13 @@ internal fun newExoPlayer(context: Context): ExoPlayer {
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .build()
-    val extractors = DefaultExtractorsFactory().setTsExtractorFlags(
-        DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
-            DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS,
-    )
+    // Sui decoder vecchi (Fire TV Stick Lite, Fire OS 7) ridividere il TS in fotogrammi pianta il
+    // video dopo pochi fotogrammi, con l'audio che continua: lì l'opzione resta spenta.
+    var tsFlags = DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES
+    if (Build.VERSION.SDK_INT > Build.VERSION_CODES.P) {
+        tsFlags = tsFlags or DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
+    }
+    val extractors = DefaultExtractorsFactory().setTsExtractorFlags(tsFlags)
     // Media3 da solo ripeterebbe subito le richieste fallite: qui ritenta soltanto Lumo, con le attese.
     val noRetries = object : DefaultLoadErrorHandlingPolicy(0) {
         override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo) = C.TIME_UNSET

@@ -1,6 +1,7 @@
 package it.michele.lumo.player
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import it.michele.lumo.data.DeviceSettings
 import android.util.Log
 import androidx.annotation.OptIn
@@ -17,6 +18,7 @@ import it.michele.lumo.data.xtream.XtreamCredentials
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -83,6 +85,9 @@ class LivePlayer(
     private var openJob: Job? = null
     private var stallJob: Job? = null
     private var stableJob: Job? = null
+    /** Solo in Lumo Dev: conta i fotogrammi per capire i blocchi del video. */
+    private val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+    private var framesJob: Job? = null
 
     val player: ExoPlayer
 
@@ -176,6 +181,7 @@ class LivePlayer(
     fun release() {
         seekJob?.cancel()
         cancelJobs()
+        framesJob?.cancel()
         player.release()
     }
 
@@ -194,6 +200,31 @@ class LivePlayer(
             player.setMediaItem(item.build())
             player.prepare()
             player.playWhenReady = !_paused.value
+        }
+        watchFrames()
+    }
+
+    /**
+     * Ogni 5 secondi, i contatori del decoder video dall'apertura dello stream. "entrati" fermo:
+     * il decoder non riceve dati; "entrati" che sale con "mostrati" fermo: non produce fotogrammi
+     * o il player li scarta ("saltati", "persi").
+     */
+    private fun watchFrames() {
+        if (!debuggable) return
+        framesJob?.cancel()
+        framesJob = scope.launch {
+            while (isActive) {
+                delay(FRAMES_MILLIS)
+                val counters = player.videoDecoderCounters ?: continue
+                counters.ensureUpdated()
+                diagnostic(
+                    "fotogrammi entrati=${counters.queuedInputBufferCount} " +
+                        "mostrati=${counters.renderedOutputBufferCount} " +
+                        "saltati=${counters.skippedOutputBufferCount} persi=${counters.droppedBufferCount} " +
+                        "posizione=${player.currentPosition}ms buffer=${player.totalBufferedDuration}ms " +
+                        "stato=${player.playbackState} video=${player.videoFormat?.sampleMimeType}",
+                )
+            }
         }
     }
 
@@ -343,6 +374,7 @@ class LivePlayer(
     }
 
     private companion object {
+        const val FRAMES_MILLIS = 5_000L
         const val STALL_MILLIS = 15_000L
         const val STABLE_MILLIS = 10_000L
         const val SEEK_SETTLE_MILLIS = 900L
