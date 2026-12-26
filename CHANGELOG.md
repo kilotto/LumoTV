@@ -4,27 +4,27 @@ Una sezione per release, la più recente in alto. Date e commit di codice sono q
 Si aggiorna a ogni release, insieme alla riga in `docs/distribuzione.md`.
 
 ## 1.2.7 (codice 11), 21/12/2026
-Commit `3052044`
+Commit `f6861d8`
 - TV in anteprima: sopra i canali c'è il nome della categoria; ▲ dal primo canale e OK aprono il menu per cambiarla senza fermare il video
 
 ## 1.2.6 (codice 10), 21/12/2026
-Commit `5a28cd6`
+Commit `53d8e15`
 - Player live: un secondo OK con le informazioni a schermo apre il menu del canale: «Dall'inizio» (con Replay), «Qualità» (cambia versione HD/FHD/HEVC senza uscire), «Guida TV», «Informazioni»
 - TV: «Nascondi canale» e «Nascondi categoria» (tieni premuto OK); si rimostrano da Impostazioni → Nascosti. I Preferiti restano
 - Impostazioni come nella versione Apple: Riproduzione (attesa all'avvio di un canale), Catalogo (Altissima qualità, Contenuti per adulti, Aggiorna catalogo, conteggi), Nascosti, Libreria (sposta i preferiti non visti in Da vedere, cancella cronologia e progressi)
 
 ## 1.2.5 (codice 9), 20/12/2026
-Commit `22c820d`
+Commit `c2f7503`
 - Player: la lista canali (sinistra) è semitrasparente e lascia vedere il video
 - Home: «Adesso in TV» mostra solo i canali preferiti, nell'ordine salvato; la riga «Canali recenti» è tolta dalla Home
 
 ## 1.2.4 (codice 8), 19/12/2026
-Commit `fd6473f`
+Commit `db3e418`
 - Aggiornamento obbligatorio: se la versione nuova è stata pubblicata da più di 7 giorni, la schermata di aggiornamento non si può rimandare («Aggiorna ora» oppure «Esci da Lumo»). `versione.json` ora contiene la data di pubblicazione (`published`), quindi vale dalla prima release che la include
 - Film e Serie: nel menu e nei pulsanti delle schede «Da vedere» viene prima di «Preferiti»
 
 ## 1.2.3 (codice 7), 19/12/2026
-Commit `770c7c3`
+Commit `55f9f3b`
 - Home: «Adesso in TV» più basso (riquadro 280×92, logo quadrato a sinistra, titolo in alto, barra di avanzamento in basso)
 - Home: senza canali preferiti né recenti, «Adesso in TV» mostra l'invito «Aggiungi canali ai preferiti per vederli qui»
 - Home: «Continua a guardare» più basso e allineato a «Adesso in TV»
@@ -33,23 +33,23 @@ Commit `770c7c3`
 - Locandine: il titolo segnaposto compare solo se l'immagine manca, non si vede più sotto i titoli visti
 
 ## 1.2.2 (codice 6), 19/12/2026
-Commit `0166ce7`
+Commit `e799aa3`
 - Film costruiti più in fretta: titoli puliti solo quando servono, raggruppamenti e «I più votati» preparati in background dopo la Home
 - Controllo adulti e qualità altissima con una sola scansione dei titoli
 - Home: tolte le righe «Film preferiti» e «Serie preferite» (restano nelle sezioni e alimentano i Suggeriti)
 
 ## 1.2.1 (codice 5), 19/12/2026
-Commit `0132515`
+Commit `fdd82dd`
 - Avvio molto più veloce: cataloghi Live, Film e Serie salvati su disco (validi 6 ore, usati anche se il server non risponde; «Aggiorna» li riscarica)
 - Avvio completo sulla Fire TV di prova da circa 17 s a circa 4 s, nessun dato scaricato dal secondo avvio
 
 ## 1.2 (codice 4), 19/12/2026
-Commit `60e5de2`
+Commit `37512d0`
 - Categoria «I più votati» in Film e Serie: voto da 7 in su, ignorando i riempitivi 10 e 0, con la versione migliore di ogni titolo
 - Nuovo ordine delle categorie
 
 ## 1.1 (codice 3), 19/12/2026
-Commit `e8b31f8`
+Commit `133e092`
 - Replay: caricamento, salto e prossimo programma
 - Uscita dall'app con conferma
 - Cerca dentro Film e Serie
@@ -58,7 +58,7 @@ Commit `e8b31f8`
 - Build debug separata (Lumo Dev) che convive con la release
 
 ## 1.0 (codice 2), 17/12/2026
-Commit `da77b29`
+Commit `731f7ba`
 Prima versione distribuita, firmata, con aggiornamento guidato da GitHub.
 - Login Xtream con credenziali cifrate; una sola connessione simultanea
 - TV in diretta con anteprima, Guida TV a griglia e Replay
