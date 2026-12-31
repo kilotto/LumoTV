@@ -13,6 +13,8 @@ import it.michele.lumo.data.library.SavedKind
 import it.michele.lumo.data.library.SavedList
 import it.michele.lumo.data.library.WatchProgress
 import it.michele.lumo.data.library.WatchStore
+import it.michele.lumo.data.library.SubtitleChoice
+import it.michele.lumo.data.library.SubtitleStore
 import it.michele.lumo.data.catalog.Newness
 import it.michele.lumo.data.catalog.NewnessStore
 import it.michele.lumo.data.recommend.Recommendations
@@ -67,6 +69,7 @@ data class MoviesState(
 class MoviesViewModel(application: Application) : AndroidViewModel(application) {
     private val client = XtreamClient(cache = CatalogCache(application))
     private val store = WatchStore(application)
+    private val subtitles = SubtitleStore(application, isEpisode = false)
     private val newness = NewnessStore(application)
     /** Visto «Aggiunti di recente» in questa visita: l'ultima visita si aggiorna uscendo da Film. */
     private var sawRecent = false
@@ -180,6 +183,7 @@ class MoviesViewModel(application: Application) : AndroidViewModel(application) 
     fun clearProgress() {
         val account = credentials ?: return
         store.clear(account)
+        subtitles.clear(account)
         _state.update { it.copy(progress = emptyMap()) }
     }
 
@@ -302,6 +306,12 @@ class MoviesViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun stopPlaying() = _state.update { it.copy(playing = null) }
+
+    fun subtitleChoice(id: String): SubtitleChoice? = credentials?.let { subtitles.load(it, id) }
+
+    fun saveSubtitleChoice(id: String, choice: SubtitleChoice) {
+        credentials?.let { subtitles.save(it, id, choice) }
+    }
 
     fun saveProgress(movieId: Int, positionMillis: Long, durationMillis: Long) {
         val account = credentials ?: return

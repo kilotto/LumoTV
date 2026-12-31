@@ -13,6 +13,8 @@ import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import it.michele.lumo.data.library.SubtitleChoice
+import it.michele.lumo.data.library.SubtitleTrack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -22,7 +24,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /** Una traccia audio o di sottotitoli che si può scegliere. */
-data class TrackOption(val label: String, val selected: Boolean, internal val group: Int, internal val track: Int)
+data class TrackOption(
+    val label: String,
+    val selected: Boolean,
+    internal val group: Int,
+    internal val track: Int,
+    internal val identity: SubtitleTrack,
+)
 
 data class TrackChoices(val audio: List<TrackOption> = emptyList(), val subtitles: List<TrackOption> = emptyList())
 
@@ -66,6 +74,12 @@ class VideoPlayer(
     private var stableJob: Job? = null
     private var seekJob: Job? = null
 
+    /** La scelta dei sottotitoli in corso; vale anche per l'episodio dopo. null = mai scelto. */
+    var subtitleChoice: SubtitleChoice? = null
+        private set
+    /** La traccia scelta va ancora cercata nel file che si sta aprendo. */
+    private var subtitlesPending = false
+
     val player: ExoPlayer = newExoPlayer(context)
 
     init {
@@ -87,7 +101,10 @@ class VideoPlayer(
             }
 
             override fun onTracksChanged(tracks: Tracks) {
-                if (!tracks.isEmpty) _tracks.value = choices(tracks)
+                if (tracks.isEmpty) return
+                val choices = choices(tracks)
+                _tracks.value = choices
+                if (subtitlesPending) restoreSubtitles(choices.subtitles)
             }
 
             override fun onPlayerError(error: PlaybackException) = onFailure(error)
@@ -102,6 +119,8 @@ class VideoPlayer(
         startMillis: Long,
         durationMillis: Long,
         settleMillis: Long = 0,
+        /** Quella salvata per questo video; null = resta la scelta in corso. */
+        subtitles: SubtitleChoice? = null,
     ) {
         videoId = id
         episode = isEpisode
@@ -111,6 +130,8 @@ class VideoPlayer(
         failures = 0
         _paused.value = false
         _tracks.value = TrackChoices()
+        subtitleChoice = subtitles ?: subtitleChoice
+        prepareSubtitles()
         open(settleMillis)
     }
 
@@ -149,7 +170,38 @@ class VideoPlayer(
     fun selectAudio(option: TrackOption) = select(C.TRACK_TYPE_AUDIO, option)
 
     /** null = sottotitoli spenti. */
-    fun selectSubtitles(option: TrackOption?) = select(C.TRACK_TYPE_TEXT, option)
+    fun selectSubtitles(option: TrackOption?) {
+        // In un file senza sottotitoli non c'è niente da scegliere, né da ricordare.
+        if (_tracks.value.subtitles.isEmpty()) return
+        subtitleChoice = if (option == null) {
+            SubtitleChoice.Off
+        } else {
+            SubtitleChoice.On(option.identity, _tracks.value.subtitles.indexOfFirst {
+                it.group == option.group && it.track == option.track
+            })
+        }
+        subtitlesPending = false
+        select(C.TRACK_TYPE_TEXT, option)
+    }
+
+    /** Prima di aprire un file: spenti si sa già, la traccia accesa si cerca quando il file la dichiara. */
+    private fun prepareSubtitles() {
+        val choice = subtitleChoice
+        subtitlesPending = choice is SubtitleChoice.On
+        if (choice == null) return
+        // La traccia del file di prima non vale per questo.
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, choice == SubtitleChoice.Off)
+            .build()
+    }
+
+    private fun restoreSubtitles(available: List<TrackOption>) {
+        subtitlesPending = false
+        val choice = subtitleChoice as? SubtitleChoice.On ?: return
+        val index = choice.pick(available.map { it.identity }) ?: return
+        select(C.TRACK_TYPE_TEXT, available[index])
+    }
 
     private fun select(type: Int, option: TrackOption?) {
         val builder = player.trackSelectionParameters.buildUpon()
@@ -168,17 +220,19 @@ class VideoPlayer(
             return tracks.groups.withIndex().filter { it.value.type == type }.flatMap { (groupIndex, group) ->
                 (0 until group.length).filter { group.isTrackSupported(it) }.map { index ->
                     val format = group.getTrackFormat(index)
+                    val forced = format.selectionFlags and C.SELECTION_FLAG_FORCED != 0
                     TrackOption(
                         label = TrackLabels.label(
                             format.language,
                             format.label,
                             if (type == C.TRACK_TYPE_AUDIO) format.channelCount else 0,
-                            format.selectionFlags and C.SELECTION_FLAG_FORCED != 0,
+                            forced,
                             ++number,
                         ),
                         selected = group.isTrackSelected(index),
                         group = groupIndex,
                         track = index,
+                        identity = SubtitleTrack(format.language, format.label, forced),
                     )
                 }
             }

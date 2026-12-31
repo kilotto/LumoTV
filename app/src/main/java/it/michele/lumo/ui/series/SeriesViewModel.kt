@@ -8,6 +8,8 @@ import it.michele.lumo.data.DeviceSettings
 import it.michele.lumo.data.catalog.TitleCatalog
 import it.michele.lumo.data.isOnline
 import it.michele.lumo.data.library.EpisodeStore
+import it.michele.lumo.data.library.SubtitleChoice
+import it.michele.lumo.data.library.SubtitleStore
 import it.michele.lumo.data.library.Resume
 import it.michele.lumo.data.library.WatchProgress
 import it.michele.lumo.data.xtream.Episode
@@ -71,6 +73,7 @@ data class SeriesState(
 class SeriesViewModel(application: Application) : AndroidViewModel(application) {
     private val client = XtreamClient(cache = CatalogCache(application))
     private val store = EpisodeStore(application)
+    private val subtitles = SubtitleStore(application, isEpisode = true)
     private val preferences = application.getSharedPreferences("series", Context.MODE_PRIVATE)
     private var credentials: XtreamCredentials? = null
     private var job: Job? = null
@@ -157,6 +160,7 @@ class SeriesViewModel(application: Application) : AndroidViewModel(application) 
     fun clearProgress() {
         val account = credentials ?: return
         store.clear(account)
+        subtitles.clear(account)
         _state.update { it.copy(progress = emptyMap(), lastEpisodes = emptyMap()) }
     }
 
@@ -277,6 +281,12 @@ class SeriesViewModel(application: Application) : AndroidViewModel(application) 
         progress[episode.id]?.takeIf { it.resumable }?.positionMillis ?: 0
 
     fun stopPlaying() = _state.update { it.copy(playing = null) }
+
+    fun subtitleChoice(id: String): SubtitleChoice? = credentials?.let { subtitles.load(it, id) }
+
+    fun saveSubtitleChoice(id: String, choice: SubtitleChoice) {
+        credentials?.let { subtitles.save(it, id, choice) }
+    }
 
     /** false se non c'era niente da salvare. */
     fun saveProgress(episodeId: String, positionMillis: Long, durationMillis: Long): Boolean {

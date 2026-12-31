@@ -8,6 +8,7 @@
 - Pulsante «Trailer» nelle schede di film e serie solo se il fornitore manda il codice YouTube (senza TMDB), anche per un'altra versione dello stesso titolo (chieste una alla volta, al massimo 6): a tutto schermo dentro Lumo (player incorporato di YouTube in una WebView): OK pausa, ◀▶ 10 secondi, Indietro torna alla scheda. L'app YouTube non va bene: con Indietro non si torna a Lumo
 - Punto raggiunto salvato sul dispositivo: si riprende oltre i 30 secondi, oltre il 95% il film è «Visto»
 - Player: primo OK informazioni, secondo pausa; ◀▶ 10 secondi, riavvolgi/avanti 1 minuto; Menu sceglie audio e sottotitoli; Indietro torna alla scheda. Audio italiano se c'è
+- La scelta dei sottotitoli (lingua/traccia, o spenti) è ricordata per ogni film ed episodio (`SubtitleStore`, per account) e torna alla ripresa; passando all'episodio successivo continua. «Cancella» del punto raggiunto la dimentica. La scelta dell'audio non è ricordata
 - I sottotitoli di testo li disegna l'app (`Subtitles`), con margine attorno alle parole; quelli a immagine la `PlayerView`
 - Nei film ci si sposta dentro il file (`seekTo`), a differenza del Replay
 

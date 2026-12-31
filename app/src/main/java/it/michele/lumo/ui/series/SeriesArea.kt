@@ -73,11 +73,13 @@ fun SeriesArea(
                     address = episodeUrl(credentials, episode.id, episode.ext),
                     startMillis = playing.startMillis,
                     durationMillis = (episode.durationSeconds ?: 0) * 1000,
+                    subtitles = viewModel.subtitleChoice(episode.id),
                 ),
                 onProgress = { id, position, duration ->
                     if (viewModel.saveProgress(id, position, duration)) onWatched()
                 },
                 onExit = { if (direct) onHome() else viewModel.stopPlaying() },
+                onSubtitleChoice = viewModel::saveSubtitleChoice,
                 next = state.next?.let { episodeLabel(detail.series, it) },
                 onNext = viewModel::playNext,
             )

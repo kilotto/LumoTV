@@ -52,6 +52,7 @@ import androidx.media3.ui.PlayerView
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import it.michele.lumo.R
+import it.michele.lumo.data.library.SubtitleChoice
 import it.michele.lumo.player.VideoPlayer
 import it.michele.lumo.player.PlaybackState
 import it.michele.lumo.player.TrackChoices
@@ -77,6 +78,8 @@ data class PlayingVideo(
     val address: String,
     val startMillis: Long,
     val durationMillis: Long,
+    /** La scelta dei sottotitoli fatta l'ultima volta; null = mai scelto. */
+    val subtitles: SubtitleChoice? = null,
 )
 
 /**
@@ -90,6 +93,8 @@ fun VideoPlayerScreen(
     video: PlayingVideo,
     onProgress: (id: String, positionMillis: Long, durationMillis: Long) -> Unit,
     onExit: () -> Unit,
+    /** Da ricordare per la prossima volta. */
+    onSubtitleChoice: (id: String, choice: SubtitleChoice) -> Unit,
     /** "S1 E4 · Titolo" dell'episodio che segue; null se non ce n'è. */
     next: String? = null,
     onNext: () -> Unit = {},
@@ -99,12 +104,18 @@ fun VideoPlayerScreen(
     var movie by remember { mutableStateOf<VideoPlayer?>(null) }
     val save by rememberUpdatedState(onProgress)
     val current by rememberUpdatedState(video)
+    val rememberSubtitles by rememberUpdatedState(onSubtitleChoice)
     // Il video che il player ha aperto davvero: è quello di cui salvare il punto.
     var loaded by remember { mutableStateOf("") }
     fun VideoPlayer.open(target: PlayingVideo) {
         loaded = target.id
         // Un attimo di attesa: il server deve liberare la connessione di prima.
-        play(target.id, target.isEpisode, target.address, target.startMillis, target.durationMillis, SETTLE_MILLIS)
+        play(
+            target.id, target.isEpisode, target.address, target.startMillis, target.durationMillis, SETTLE_MILLIS,
+            target.subtitles,
+        )
+        // Nell'episodio dopo la scelta continua: va ricordata anche per quello.
+        subtitleChoice?.let { rememberSubtitles(target.id, it) }
     }
     LifecycleStartEffect(Unit) {
         val player = VideoPlayer(context.applicationContext, scope)
@@ -325,7 +336,12 @@ fun VideoPlayerScreen(
             TrackPanel(
                 tracks = tracks,
                 onAudio = { movie?.selectAudio(it) },
-                onSubtitles = { movie?.selectSubtitles(it) },
+                onSubtitles = { option ->
+                    movie?.let { player ->
+                        player.selectSubtitles(option)
+                        player.subtitleChoice?.let { rememberSubtitles(loaded, it) }
+                    }
+                },
                 modifier = Modifier.align(Alignment.CenterEnd),
             )
         }

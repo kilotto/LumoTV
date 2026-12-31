@@ -67,12 +67,14 @@ fun MoviesArea(
                 address = movieUrl(credentials, playing.movie.id, playing.extension),
                 startMillis = playing.startMillis,
                 durationMillis = playing.durationMillis,
+                subtitles = viewModel.subtitleChoice("${playing.movie.id}"),
             ),
             onProgress = { id, position, duration ->
                 viewModel.saveProgress(id.toInt(), position, duration)
                 onWatched(id.toInt(), position, duration)
             },
             onExit = { if (direct) onHome() else viewModel.stopPlaying() },
+            onSubtitleChoice = viewModel::saveSubtitleChoice,
         )
         detail != null && state.catalog != null -> key(detail.movie.id) {
             MovieDetailScreen(
