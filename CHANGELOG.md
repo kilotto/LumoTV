@@ -3,6 +3,11 @@
 Una sezione per release, la più recente in alto. Date e commit di codice sono quelli di `git log`.
 Si aggiorna a ogni release, insieme alla riga in `docs/distribuzione.md`.
 
+## 1.2.11 (codice 15), 01/01/2027
+Commit `3690347`
+- Guida TV: come nella versione Apple, il cast è separato dalla trama («Con …»), spariscono la firma «EPG by …» e le date di disponibilità, e le righe sono limitate
+- Continua a guardare: nel menu «Riproduci dall'ultimo punto», seguito da «Riproduci dall'inizio»
+
 ## 1.2.10 (codice 14), 01/01/2027
 Commit `b8a4a84`
 - Film e Serie: categoria «Suggeriti per te», con «Non mi interessa»; per le serie si parte dalle serie preferite

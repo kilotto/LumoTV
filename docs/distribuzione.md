@@ -45,3 +45,4 @@ Controllo installazioni con approvazione, aggiunto con un aggiornamento normale:
 - **Fatto 26/12/2026**: release v1.2.8 (codice 12) pubblicata (video che si fermava con l’audio che continuava su Fire OS 7, vedi `docs/live.md`; provata su Fire TV Stick Lite). Il commit di codice è `5ec34b3`.
 - **Fatto 01/01/2027**: release v1.2.9 (codice 13) pubblicata (trama nel player, velocità di riproduzione in film, serie e Replay, sottotitoli ricordati). Il commit di codice è `01afbf7`.
 - **Fatto 01/01/2027**: release v1.2.10 (codice 14) pubblicata (Suggeriti in Film e Serie, «Visto» e gerarchia dei pulsanti nelle schede, nuove voci di Continua a guardare). Il commit di codice è `b8a4a84`.
+- **Fatto 01/01/2027**: release v1.2.11 (codice 15) pubblicata (trama della guida come su Apple, «Riproduci dall'ultimo punto» in Continua a guardare). Il commit di codice è `3690347`.
