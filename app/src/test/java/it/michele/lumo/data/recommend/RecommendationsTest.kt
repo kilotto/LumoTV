@@ -31,7 +31,7 @@ class RecommendationsTest {
     )
 
     private fun suggest(liked: List<Int>, excluded: Set<Int> = liked.toSet()) =
-        Recommendations.movies(catalog, liked, excluded).map { it.id }
+        Recommendations.of(catalog, liked, excluded).map { it.id }
 
     @Test fun senzaPreferitiNienteSuggerimenti() {
         assertTrue(suggest(emptyList()).isEmpty())

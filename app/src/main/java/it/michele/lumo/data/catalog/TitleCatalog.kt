@@ -4,8 +4,8 @@ import it.michele.lumo.data.xtream.Category
 import it.michele.lumo.data.xtream.Title
 
 /**
- * Categorie e titoli (film o serie) da mostrare. Le prime categorie sono gli aggiunti di recente e i più
- * votati, poi Da vedere e Preferiti (vedi la libreria), i visti (o completate) e tutti.
+ * Categorie e titoli (film o serie) da mostrare. Le prime categorie sono gli aggiunti di recente, i
+ * suggeriti (calcolati a parte, vedi Recommendations) e i più votati, poi Da vedere e Preferiti (vedi la libreria), i visti (o completate) e tutti.
  * I titoli in altissima qualità nascosti escono da categorie, ricerca, versioni e simili, ma restano
  * raggiungibili per numero ([title]): Preferiti e altri elenchi dell'utente si vedono sempre.
  * Costruirlo e cercare versioni e simili richiede tempo con cataloghi grandi: mai sul thread principale.
@@ -135,6 +135,7 @@ class TitleCatalog<T : Title> private constructor(
         const val WATCHLIST_ID = "lumo.watchlist"
         const val WATCHED_ID = "lumo.watched"
         const val TOP_RATED_ID = "lumo.toprated"
+        const val SUGGESTED_ID = "lumo.suggested"
         private const val TOP_RATED_MIN = 7.0
         /** Prefisso del fornitore per i titoli tedeschi («DE | Titolo»): non interessano nei più votati. */
         private val GERMAN_PREFIX = Regex("^\\s*DE\\s*[|:\\-–]", RegexOption.IGNORE_CASE)
@@ -177,6 +178,7 @@ class TitleCatalog<T : Title> private constructor(
             return TitleCatalog(
                 categories = listOf(
                     Category(RECENT_ID, recentName),
+                    Category(SUGGESTED_ID, "Suggeriti per te"),
                     Category(TOP_RATED_ID, topRatedName),
                     Category(WATCHLIST_ID, "Da vedere"),
                     Category(FAVORITES_ID, "Preferiti"),

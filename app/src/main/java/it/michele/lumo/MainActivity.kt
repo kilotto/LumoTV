@@ -220,14 +220,16 @@ class MainActivity : ComponentActivity() {
             },
             moveFavorite = libraryViewModel::moveFavorite,
             restoreFavorites = libraryViewModel::restoreFavorites,
+            dismiss = libraryViewModel::dismiss,
         )
 
         // Finché il catalogo della sezione scelta non c'è, si resta sulla Home con il messaggio sopra.
         val waiting = waitingFor(section.takeIf { home.account != null }, home.credentials)
 
         // I suggerimenti si ricalcolano fuori dalla Home, così la riga non cambia sotto il focus.
+        // In Film ci pensa la sezione, per lo stesso motivo.
         LaunchedEffect(section, library, waiting) {
-            if (section != null && waiting == null) moviesViewModel.refreshSuggestions(library)
+            if (section != null && section != Section.MOVIES && waiting == null) moviesViewModel.refreshSuggestions(library)
         }
 
         val opener = object : HomeOpen {
@@ -253,9 +255,9 @@ class MainActivity : ComponentActivity() {
                 show(Section.MOVIES, playNow = false)
             }
 
-            override fun resumeMovie(movie: Movie) {
+            override fun resumeMovie(movie: Movie, fromStart: Boolean) {
                 moviesViewModel.open(movie)
-                moviesViewModel.play(fromStart = false)
+                moviesViewModel.play(fromStart)
                 show(Section.MOVIES, playNow = true)
             }
 
@@ -264,9 +266,14 @@ class MainActivity : ComponentActivity() {
                 show(Section.SERIES, playNow = false)
             }
 
-            override fun resumeSeries(series: Series, episodeId: String) {
-                seriesViewModel.openAndPlay(series, episodeId)
+            override fun resumeSeries(series: Series, episodeId: String, fromStart: Boolean) {
+                seriesViewModel.openAndPlay(series, episodeId, fromStart)
                 show(Section.SERIES, playNow = true)
+            }
+
+            override fun seriesEpisode(series: Series, episodeId: String) {
+                seriesViewModel.openAtEpisode(series, episodeId)
+                show(Section.SERIES, playNow = false)
             }
         }
 

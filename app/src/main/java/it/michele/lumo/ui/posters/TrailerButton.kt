@@ -45,13 +45,9 @@ import it.michele.lumo.ui.components.LumoButton
 
 /** [compact]: solo l'icona, come le altre azioni secondarie della scheda serie. */
 @Composable
-fun TrailerButton(videoId: String, compact: Boolean = false) {
+fun TrailerButton(videoId: String) {
     var open by remember { mutableStateOf(false) }
-    if (compact) {
-        IconAction(R.drawable.ic_movie, "Trailer", { open = true })
-    } else {
-        LumoButton("Trailer", { open = true }, icon = R.drawable.ic_movie)
-    }
+    IconAction(R.drawable.ic_movie, "Trailer", { open = true })
     if (open) TrailerPlayer(videoId, onClose = { open = false })
 }
 

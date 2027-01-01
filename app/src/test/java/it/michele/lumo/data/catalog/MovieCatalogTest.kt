@@ -50,7 +50,7 @@ class MovieCatalogTest {
     }
 
     @Test fun categorieEOrdine() {
-        assertEquals(listOf(TitleCatalog.RECENT_ID, TitleCatalog.TOP_RATED_ID, TitleCatalog.WATCHLIST_ID, TitleCatalog.FAVORITES_ID, TitleCatalog.WATCHED_ID, TitleCatalog.ALL_ID, "1", "2"), catalog.categories.map { it.id })
+        assertEquals(listOf(TitleCatalog.RECENT_ID, TitleCatalog.SUGGESTED_ID, TitleCatalog.TOP_RATED_ID, TitleCatalog.WATCHLIST_ID, TitleCatalog.FAVORITES_ID, TitleCatalog.WATCHED_ID, TitleCatalog.ALL_ID, "1", "2"), catalog.categories.map { it.id })
         assertEquals(listOf(5, 4, 3, 2, 1), catalog.titlesIn(TitleCatalog.ALL_ID).map { it.id })
         // Nei recenti "Faro Blu" compare una volta sola.
         assertEquals(listOf(5, 4, 3), catalog.titlesIn(TitleCatalog.RECENT_ID).map { it.id })

@@ -33,7 +33,6 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import it.michele.lumo.R
 import it.michele.lumo.ui.components.IconAction
-import it.michele.lumo.ui.components.LumoButton
 import it.michele.lumo.data.library.SavedList
 import it.michele.lumo.data.library.WatchProgress
 import it.michele.lumo.data.xtream.Title
@@ -80,17 +79,27 @@ fun Credit(label: String, value: String) {
     )
 }
 
+/* Le azioni secondarie delle schede: tonde, col nome che compare a fuoco. L'icona dice lo stato. */
+
 @Composable
-fun FavoriteButton(favorite: Boolean, compact: Boolean = false, onClick: () -> Unit) {
-    val text = if (favorite) "Preferito" else "Preferiti"
+fun FavoriteButton(favorite: Boolean, onClick: () -> Unit) {
     val icon = if (favorite) R.drawable.ic_heart else R.drawable.ic_heart_outline
-    if (compact) IconAction(icon, text, onClick) else LumoButton(text, onClick, icon = icon)
+    IconAction(icon, if (favorite) "Preferito" else "Preferiti", onClick)
 }
 
 @Composable
-fun WatchlistButton(inWatchlist: Boolean, compact: Boolean = false, onClick: () -> Unit) {
-    val icon = if (inWatchlist) R.drawable.ic_check else R.drawable.ic_bookmark
-    if (compact) IconAction(icon, "Da vedere", onClick) else LumoButton("Da vedere", onClick, icon = icon)
+fun WatchlistButton(inWatchlist: Boolean, onClick: () -> Unit) {
+    IconAction(if (inWatchlist) R.drawable.ic_bookmark else R.drawable.ic_bookmark_outline, "Da vedere", onClick)
+}
+
+/** Solo nella scheda dei film: le serie si segnano episodio per episodio. */
+@Composable
+fun WatchedButton(watched: Boolean, onClick: () -> Unit) {
+    if (watched) {
+        IconAction(R.drawable.ic_eye_check, "Visto", onClick)
+    } else {
+        IconAction(R.drawable.ic_eye, "Segna come visto", onClick)
+    }
 }
 
 /** Riga di locandine che scorre in orizzontale. [focusId] è il titolo su cui rimettere il focus. */

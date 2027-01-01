@@ -60,8 +60,10 @@ data class MoviesState(
     val progress: Map<Int, WatchProgress> = emptyMap(),
     /** Qualità vera dei film di cui si è letta la scheda, dalla risoluzione del file. */
     val qualities: Map<Int, String> = emptyMap(),
-    /** "Suggeriti per te" nella Home. */
+    /** "Suggeriti per te", nella Home e in Film. */
     val suggested: List<Int> = emptyList(),
+    /** Il calcolo è in corso: con cataloghi grandi dura parecchi secondi. */
+    val suggesting: Boolean = false,
     /** I film aggiunti dopo questo momento (secondi Unix) hanno il segno «nuovo». */
     val newSince: Long = Long.MAX_VALUE,
 )
@@ -148,11 +150,12 @@ class MoviesViewModel(application: Application) : AndroidViewModel(application) 
         if (from == suggestedFrom) return
         suggestedFrom = from
         suggestionJob?.cancel()
+        _state.update { it.copy(suggesting = true) }
         suggestionJob = viewModelScope.launch {
             val suggested = withContext(Dispatchers.Default) {
-                Recommendations.movies(catalog, from.second, from.third).map { it.id }
+                Recommendations.of(catalog, from.second, from.third).map { it.id }
             }
-            _state.update { it.copy(suggested = suggested) }
+            _state.update { it.copy(suggested = suggested, suggesting = false) }
         }
     }
 

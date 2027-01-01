@@ -39,6 +39,7 @@ import it.michele.lumo.ui.posters.Credit
 import it.michele.lumo.ui.posters.DetailBackdrop
 import it.michele.lumo.ui.posters.FavoriteButton
 import it.michele.lumo.ui.posters.WatchlistButton
+import it.michele.lumo.ui.posters.WatchedButton
 import it.michele.lumo.R
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
@@ -46,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import it.michele.lumo.ui.posters.Shelf
 import it.michele.lumo.ui.posters.TrailerButton
+import it.michele.lumo.ui.components.IconAction
 import it.michele.lumo.ui.posters.timecode
 import java.util.Locale
 import kotlinx.coroutines.launch
@@ -68,6 +70,8 @@ fun MovieDetailScreen(
     onOpen: (Movie) -> Unit,
     onRetry: () -> Unit,
     onBack: () -> Unit,
+    /** Solo se il film è tra i suggeriti: lo toglie da lì. */
+    onDismiss: (() -> Unit)?,
 ) {
     val movie = detail.movie
     val saved = Saved(SavedKind.MOVIE, movie.id)
@@ -150,20 +154,28 @@ fun MovieDetailScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (progress?.resumable == true) {
-                        LumoButton(
-                            "Riprendi da ${timecode(progress.positionMillis)}",
-                            { onPlay(false) },
-                            Modifier.focusRequester(playFocus),
-                            R.drawable.ic_play,
-                        )
-                        LumoButton("Dall'inizio", { onPlay(true) }, icon = R.drawable.ic_replay)
-                    } else {
-                        LumoButton("Riproduci", { onPlay(true) }, Modifier.focusRequester(playFocus), R.drawable.ic_play)
-                    }
+                    // Un solo pulsante, cambia la scritta: il focus non si perde.
+                    val resumable = progress?.resumable == true
+                    LumoButton(
+                        if (resumable) "Riprendi da ${timecode(progress!!.positionMillis)}" else "Riproduci",
+                        { onPlay(!resumable) },
+                        Modifier.focusRequester(playFocus),
+                        R.drawable.ic_play,
+                    )
+                    if (resumable) IconAction(R.drawable.ic_replay, "Dall'inizio", { onPlay(true) })
                     info?.trailer?.let { TrailerButton(it) }
                     WatchlistButton(actions.inWatchlist(saved)) { actions.toggleWatchlist(saved) }
+                    val watched = saved in actions.library.watched
+                    WatchedButton(watched) { actions.setWatched(saved, !watched) }
                     FavoriteButton(actions.isFavorite(saved)) { actions.toggleFavorite(saved) }
+                    if (onDismiss != null) {
+                        // Staccato: non si annulla.
+                        IconAction(R.drawable.ic_hide, "Non mi interessa", {
+                            // Il pulsante sparisce: il focus passa prima a Riproduci.
+                            playFocus.requestFocus()
+                            onDismiss()
+                        }, Modifier.padding(start = 24.dp))
+                    }
                     if (detail.error != null) {
                         LumoButton("Ricarica dettagli", {
                             // Il pulsante sparisce: il focus passa prima a Riproduci.

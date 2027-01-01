@@ -9,6 +9,7 @@
 - I canali vanno solo nei Preferiti. Mettere un titolo nei Preferiti lo toglie da Da vedere; lo toglie anche finire il film o tutta la serie
 - Preferiti (e Da vedere per film e serie) sono le prime categorie di ogni sezione, anche se vuote
 - Continua a guardare: film e Replay a metà, per le serie l'episodio a metà o il prossimo. «Togli da Continua a guardare» toglie la voce e azzera il punto raggiunto (i visti restano)
+- Menu di una voce: «Riproduci dall'inizio» (solo se c'è un punto da cui riprendere); per le serie «Vai alla scheda della serie», con il focus sull'episodio della voce (Indietro torna alla Home)
 - Un Replay esce dall'elenco quando finisce o quando esce dall'archivio; si riprende dal minuto
 - Quando una voce di menu toglie l'elemento da sotto il focus, il focus va **prima** sul vicino
 
@@ -19,6 +20,9 @@
 - Mai proposti, in nessuna versione: preferiti, da vedere, visti e scartati
 - Menu: le voci dei film più «Non mi interessa» (salvato per account, non si annulla)
 - Si ricalcola fuori dalla Home o entrandoci (in Home solo se la riga è vuota); mentre è a schermo i titoli escono soltanto, così la riga non cambia sotto il focus
+- Anche categoria «Suggeriti per te» in Film e Serie (dopo gli aggiunti di recente), con «Non mi interessa». Per le serie: dalle serie preferite, escluse anche quelle cominciate. Si ricalcola entrando nella sezione o fuori dalla categoria
+- Nelle schede: «Non mi interessa» se il titolo è tra i suggeriti; nella scheda film l'icona «Segna come visto» / «Visto»
+- Gerarchia nelle schede: solo l'azione principale ha il testo, le altre sono tonde col nome a fuoco; lo stato lo dice l'icona (segnalibro e cuore pieni o vuoti, occhio con spunta)
 - Senza TMDB; eventuale chiave inseribile nelle impostazioni
 
 ## Ricerca

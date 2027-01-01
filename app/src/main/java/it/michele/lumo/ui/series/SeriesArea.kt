@@ -6,6 +6,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import it.michele.lumo.data.library.WatchProgress
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import it.michele.lumo.data.catalog.TitleCatalog
 import it.michele.lumo.data.catalog.EpisodeTitles
 import it.michele.lumo.data.catalog.MovieTitles
 import it.michele.lumo.data.xtream.Episode
@@ -53,6 +55,16 @@ fun SeriesArea(
         pick = { index, query -> index.search(query, 300).series },
         build = { CatalogSearch(emptyList(), emptyList(), it) },
     )
+    // Come in Film: si ricalcolano entrando; mentre sono a schermo i titoli escono soltanto.
+    val showingSuggested = state.categoryId == TitleCatalog.SUGGESTED_ID
+    LaunchedEffect(state.catalog) { viewModel.refreshSuggestions(actions.library) }
+    LaunchedEffect(actions.library, showingSuggested) {
+        if (!showingSuggested || state.suggested.isEmpty()) viewModel.refreshSuggestions(actions.library)
+    }
+    val suggested = remember(state.suggested, actions.library) {
+        val hidden = actions.library.notSuggested(SavedKind.SERIES)
+        state.suggested.filter { it !in hidden }
+    }
     val playing = state.playing
     val detail = state.details.lastOrNull()
     // Vale anche per le serie finite prima che ci fosse l'elenco: bastano gli episodi e i punti salvati.
@@ -105,6 +117,9 @@ fun SeriesArea(
                 },
                 onOpen = viewModel::openRelated,
                 onRetry = viewModel::loadDetail,
+                onEpisodeShown = viewModel::episodeShown,
+                onDismiss = { actions.dismiss(Saved(SavedKind.SERIES, detail.series.id)) }
+                    .takeIf { detail.series.id in suggested },
                 onBack = { if (fromHome && state.details.size == 1) onHome() else viewModel.closeDetail() },
             )
         }
@@ -117,6 +132,11 @@ fun SeriesArea(
                 "Carico le serie…",
                 "Nessuna serie disponibile",
                 "Ancora nessuna serie completata. Ci finisce quando ne hai visti tutti gli episodi.",
+                if (state.suggesting) {
+                    "Preparo i suggerimenti…"
+                } else {
+                    "Ancora nessun suggerimento. Aggiungi qualche serie ai preferiti: ne proporremo di simili."
+                },
                 showCategory = false,
             ),
             categoryId = state.categoryId,
@@ -135,7 +155,11 @@ fun SeriesArea(
             favorites = actions.library.ids(SavedList.FAVORITES, SavedKind.SERIES),
             watchlist = actions.library.ids(SavedList.WATCHLIST, SavedKind.SERIES),
             watched = actions.library.ids(SavedList.WATCHED, SavedKind.SERIES),
-            optionsOf = { series, from -> actions.options(Saved(SavedKind.SERIES, series.id), from) },
+            suggested = suggested,
+            optionsOf = { series, from ->
+                val item = Saved(SavedKind.SERIES, series.id)
+                if (showingSuggested) actions.suggestionOptions(item) else actions.options(item, from)
+            },
             search = search,
         )
     }

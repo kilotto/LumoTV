@@ -8,6 +8,10 @@ import it.michele.lumo.data.DeviceSettings
 import it.michele.lumo.data.catalog.TitleCatalog
 import it.michele.lumo.data.isOnline
 import it.michele.lumo.data.library.EpisodeStore
+import it.michele.lumo.data.library.Library
+import it.michele.lumo.data.library.SavedKind
+import it.michele.lumo.data.library.SavedList
+import it.michele.lumo.data.recommend.Recommendations
 import it.michele.lumo.data.library.SubtitleChoice
 import it.michele.lumo.data.library.SubtitleStore
 import it.michele.lumo.data.library.Resume
@@ -43,6 +47,8 @@ data class SeriesDetail(
     val season: Int? = null,
     /** Episodio avviato dalla lista: chiudendo il player il focus torna lì. */
     val focusedEpisode: String? = null,
+    /** Episodio su cui portare il focus appena la scheda lo mostra (aperta da "Continua a guardare"). */
+    val arrivingEpisode: String? = null,
 )
 
 data class PlayingEpisode(val episode: Episode, val startMillis: Long)
@@ -60,6 +66,10 @@ data class SeriesState(
     val progress: Map<String, WatchProgress> = emptyMap(),
     /** Per numero di serie, l'ultimo episodio guardato o segnato. */
     val lastEpisodes: Map<Int, String> = emptyMap(),
+    /** "Suggeriti per te". */
+    val suggested: List<Int> = emptyList(),
+    /** Il calcolo è in corso: con cataloghi grandi dura parecchi secondi. */
+    val suggesting: Boolean = false,
 ) {
     /** L'episodio che segue quello in riproduzione. */
     val next: Episode?
@@ -82,8 +92,12 @@ class SeriesViewModel(application: Application) : AndroidViewModel(application) 
     /** Ciò che ha mandato il server: serve a rifare il catalogo quando cambia un'impostazione. */
     private var source: Pair<List<Category>, List<Series>>? = null
     private var rebuildJob: Job? = null
-    /** Serie ed episodio da avviare appena arrivano i dettagli (da "Continua a guardare"). */
-    private var autoPlay: Pair<Int, String>? = null
+    private var suggestionJob: Job? = null
+    private var suggestedFrom: Triple<TitleCatalog<Series>, List<Int>, Set<Int>>? = null
+    /** Cosa fare di un episodio appena arrivano i dettagli (da "Continua a guardare"). */
+    private var pending: Pending? = null
+
+    private data class Pending(val seriesId: Int, val episodeId: String, val play: Boolean, val fromStart: Boolean = false)
 
     private val _state = MutableStateFlow(SeriesState())
     val state: StateFlow<SeriesState> = _state.asStateFlow()
@@ -105,14 +119,25 @@ class SeriesViewModel(application: Application) : AndroidViewModel(application) 
     /** Chiude schede e player rimasti aperti da una visita precedente. */
     fun closeAll() {
         detailJob?.cancel()
-        autoPlay = null
+        pending = null
         _state.update { it.copy(details = emptyList(), playing = null) }
     }
 
     /** Apre la scheda e, quando ci sono gli episodi, parte da [episodeId]. */
-    fun openAndPlay(series: Series, episodeId: String) {
+    fun openAndPlay(series: Series, episodeId: String, fromStart: Boolean) {
         open(series)
-        autoPlay = series.id to episodeId
+        pending = Pending(series.id, episodeId, play = true, fromStart)
+    }
+
+    /** Apre la scheda e, quando ci sono gli episodi, porta il focus su [episodeId]. */
+    fun openAtEpisode(series: Series, episodeId: String) {
+        open(series)
+        pending = Pending(series.id, episodeId, play = false)
+    }
+
+    fun episodeShown() {
+        val series = _state.value.details.lastOrNull()?.series ?: return
+        updateDetail(series.id) { it.copy(arrivingEpisode = null) }
     }
 
     /** [force]: si riscarica dal server anche se la copia salvata è recente. */
@@ -149,10 +174,28 @@ class SeriesViewModel(application: Application) : AndroidViewModel(application) 
         if (hide != settings.hideSuperHigh || adult != settings.hideAdult) return
         _state.update { state ->
             val known = catalog.categories.any { it.id == state.categoryId }
-            state.copy(catalog = catalog, categoryId = if (known) state.categoryId else TitleCatalog.RECENT_ID)
+            state.copy(catalog = catalog, suggested = emptyList(), categoryId = if (known) state.categoryId else TitleCatalog.RECENT_ID)
         }
         // Il Home è già a schermo: ciò che resta da preparare si fa dopo, in background.
         viewModelScope.launch(Dispatchers.Default) { catalog.warmUp() }
+    }
+
+    /** Ricalcola i suggerimenti, se catalogo o gusti sono cambiati dall'ultima volta. */
+    fun refreshSuggestions(library: Library) {
+        val catalog = _state.value.catalog ?: return
+        // Le serie già cominciate non si propongono.
+        val excluded = library.notSuggested(SavedKind.SERIES) + _state.value.lastEpisodes.keys
+        val from = Triple(catalog, library.ids(SavedList.FAVORITES, SavedKind.SERIES), excluded)
+        if (from == suggestedFrom) return
+        suggestedFrom = from
+        suggestionJob?.cancel()
+        _state.update { it.copy(suggesting = true) }
+        suggestionJob = viewModelScope.launch {
+            val suggested = withContext(Dispatchers.Default) {
+                Recommendations.of(catalog, from.second, from.third).map { it.id }
+            }
+            _state.update { it.copy(suggested = suggested, suggesting = false) }
+        }
     }
 
     /** Dopo un cambio nelle impostazioni, senza riscaricare. */
@@ -177,7 +220,7 @@ class SeriesViewModel(application: Application) : AndroidViewModel(application) 
 
     /** Apre la scheda dalla griglia. */
     fun open(series: Series) {
-        autoPlay = null
+        pending = null
         _state.update { it.copy(lastSeriesId = series.id, details = listOf(SeriesDetail(series)), playing = null) }
         loadDetail()
     }
@@ -222,12 +265,20 @@ class SeriesViewModel(application: Application) : AndroidViewModel(application) 
                 val info = client.seriesInfo(account, series.id)
                 val state = _state.value
                 val resume = Resume.of(info.episodes, state.progress, state.lastEpisodes[series.id])
-                updateDetail(series.id) { it.copy(info = info, season = resume?.episode?.season) }
-                val wanted = autoPlay?.takeIf { it.first == series.id }?.second
-                autoPlay = null
-                val autoPlayed = info.episodes.firstOrNull { it.id == wanted }
-                if (autoPlayed != null) {
-                    play(autoPlayed, fromStart = false, fromList = false)
+                val wanted = pending?.takeIf { it.seriesId == series.id }
+                pending = null
+                val episode = info.episodes.firstOrNull { it.id == wanted?.episodeId }
+                val shown = episode?.takeIf { wanted?.play == false }
+                updateDetail(series.id) {
+                    it.copy(
+                        info = info,
+                        season = shown?.season ?: resume?.episode?.season,
+                        focusedEpisode = shown?.id ?: it.focusedEpisode,
+                        arrivingEpisode = shown?.id,
+                    )
+                }
+                if (episode != null && wanted?.play == true) {
+                    play(episode, wanted.fromStart, fromList = false)
                 } else if (info.trailer == null) {
                     related.join()
                     findTrailer(account, series.id)

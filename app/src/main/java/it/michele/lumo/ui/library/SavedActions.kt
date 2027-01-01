@@ -15,6 +15,8 @@ class SavedActions(
     val setWatched: (Saved, Boolean) -> Unit,
     val moveFavorite: (item: Saved, target: Saved) -> Unit,
     val restoreFavorites: (List<Saved>) -> Unit,
+    /** «Non mi interessa»: via dai suggeriti, per sempre. */
+    val dismiss: (Saved) -> Unit,
 ) {
     fun isFavorite(item: Saved): Boolean = item in library.favorites
 
@@ -26,6 +28,11 @@ class SavedActions(
         inWatchlist(item) -> SavedList.WATCHLIST
         else -> null
     }
+
+    /** Voci del menu di un titolo in «Suggeriti per te»: sceglierne una qualsiasi lo toglie da lì. */
+    fun suggestionOptions(item: Saved): List<Option> =
+        options(item, leaves = { item.id in it.notSuggested(item.kind) }) +
+            Option("Non mi interessa", removes = true) { dismiss(item) }
 
     /**
      * Voci del menu di un canale, film o serie. [from] è l'elenco a schermo e [leaves] dice quando

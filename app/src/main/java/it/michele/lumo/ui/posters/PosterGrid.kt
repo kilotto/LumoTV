@@ -85,6 +85,8 @@ fun <T : Title> PosterBrowser(
     watchlist: List<Int>,
     /** Film visti o serie completate. */
     watched: List<Int>,
+    /** Titoli di «Suggeriti per te». */
+    suggested: List<Int>,
     /** Voci del tasto Menu; il secondo parametro è l'elenco a schermo, se è uno dei due. */
     optionsOf: (T, SavedList?) -> List<Option>,
     /** «Cerca» in cima alle categorie: cerca sempre in tutto il catalogo. */
@@ -114,12 +116,16 @@ fun <T : Title> PosterBrowser(
         TitleCatalog.WATCHED_ID -> SavedList.WATCHED
         else -> null
     }
-    val movies = remember(catalog, categoryId, favorites, watchlist, watched) {
+    val movies = remember(catalog, categoryId, favorites, watchlist, watched, suggested) {
         when (saved) {
             SavedList.FAVORITES -> favorites.mapNotNull(catalog::title)
             SavedList.WATCHLIST -> watchlist.mapNotNull(catalog::title)
             SavedList.WATCHED -> watched.mapNotNull(catalog::title)
-            null -> catalog.titlesIn(categoryId)
+            null -> if (categoryId == TitleCatalog.SUGGESTED_ID) {
+                suggested.mapNotNull(catalog::title)
+            } else {
+                catalog.titlesIn(categoryId)
+            }
         }
     }
     val categories = catalog.categories
@@ -245,6 +251,7 @@ fun <T : Title> PosterBrowser(
                         TitleCatalog.WATCHLIST_ID -> R.drawable.ic_bookmark
                         TitleCatalog.RECENT_ID -> R.drawable.ic_clock
                         TitleCatalog.TOP_RATED_ID -> R.drawable.ic_star
+                        TitleCatalog.SUGGESTED_ID -> R.drawable.ic_suggested
                         TitleCatalog.WATCHED_ID -> R.drawable.ic_check
                         TitleCatalog.ALL_ID -> R.drawable.ic_grid
                         else -> null
@@ -253,6 +260,7 @@ fun <T : Title> PosterBrowser(
                         TitleCatalog.FAVORITES_ID -> favorites.count { catalog.title(it) != null }
                         TitleCatalog.WATCHLIST_ID -> watchlist.count { catalog.title(it) != null }
                         TitleCatalog.WATCHED_ID -> watched.count { catalog.title(it) != null }
+                        TitleCatalog.SUGGESTED_ID -> suggested.size
                         // Liste lunghe per natura: il totale non dice nulla.
                         TitleCatalog.RECENT_ID, TitleCatalog.TOP_RATED_ID -> null
                         else -> catalog.titlesIn(category.id).size
@@ -314,7 +322,7 @@ fun <T : Title> PosterBrowser(
                     SavedList.FAVORITES -> "Ancora nessun preferito. Premi ☰ su una locandina per aggiungerne uno."
                     SavedList.WATCHLIST -> "Non c'è niente da vedere. Premi ☰ su una locandina per aggiungere un titolo."
                     SavedList.WATCHED -> texts.nothingWatched
-                    null -> texts.empty
+                    null -> if (categoryId == TitleCatalog.SUGGESTED_ID) texts.nothingSuggested else texts.empty
                 },
                 modifier = Modifier.padding(start = 12.dp, top = 24.dp),
             )
@@ -441,6 +449,7 @@ data class BrowserTexts(
     val loading: String,
     val empty: String,
     val nothingWatched: String,
+    val nothingSuggested: String,
     /** In alto a destra, la categoria accanto al conteggio: nelle Serie è già nel pannello a sinistra. */
     val showCategory: Boolean = true,
 )

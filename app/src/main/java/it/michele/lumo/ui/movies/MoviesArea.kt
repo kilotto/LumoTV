@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import it.michele.lumo.data.catalog.TitleCatalog
 import it.michele.lumo.ui.posters.LocalNewSince
 import it.michele.lumo.data.catalog.MovieTitles
@@ -54,6 +55,16 @@ fun MoviesArea(
         state.categoryId == TitleCatalog.RECENT_ID
     LaunchedEffect(showingRecent) { if (showingRecent) viewModel.sawRecent() }
     DisposableEffect(Unit) { onDispose { viewModel.leaveMovies() } }
+    // I suggerimenti si ricalcolano entrando; mentre sono a schermo i titoli escono soltanto, così
+    // l'elenco non cambia sotto il focus.
+    val showingSuggested = state.categoryId == TitleCatalog.SUGGESTED_ID
+    LaunchedEffect(state.catalog) { viewModel.refreshSuggestions(actions.library) }
+    LaunchedEffect(actions.library, showingSuggested) {
+        if (!showingSuggested || state.suggested.isEmpty()) viewModel.refreshSuggestions(actions.library)
+    }
+    val suggested = remember(state.suggested, actions.library) {
+        state.suggested.filter { it !in actions.library.notSuggested }
+    }
     CompositionLocalProvider(LocalNewSince provides state.newSince) { when {
         playing != null -> VideoPlayerScreen(
             video = PlayingVideo(
@@ -88,6 +99,8 @@ fun MoviesArea(
                 onPlay = viewModel::play,
                 onOpen = viewModel::openRelated,
                 onRetry = viewModel::loadDetail,
+                onDismiss = { actions.dismiss(Saved(SavedKind.MOVIE, detail.movie.id)) }
+                    .takeIf { detail.movie.id in suggested },
                 onBack = { if (fromHome && state.details.size == 1) onHome() else viewModel.closeDetail() },
             )
         }
@@ -100,6 +113,11 @@ fun MoviesArea(
                 "Carico i film…",
                 "Nessun film disponibile",
                 "Ancora nessun film visto. Ci finisce quello che guardi fino in fondo, o che segni con ☰.",
+                if (state.suggesting) {
+                    "Preparo i suggerimenti…"
+                } else {
+                    "Ancora nessun suggerimento. Aggiungi qualche film ai preferiti: ne proporremo di simili."
+                },
             ),
             categoryId = state.categoryId,
             lastId = state.lastMovieId,
@@ -115,7 +133,11 @@ fun MoviesArea(
             favorites = actions.library.ids(SavedList.FAVORITES, SavedKind.MOVIE),
             watchlist = actions.library.ids(SavedList.WATCHLIST, SavedKind.MOVIE),
             watched = actions.library.ids(SavedList.WATCHED, SavedKind.MOVIE),
-            optionsOf = { movie, from -> actions.options(Saved(SavedKind.MOVIE, movie.id), from) },
+            suggested = suggested,
+            optionsOf = { movie, from ->
+                val item = Saved(SavedKind.MOVIE, movie.id)
+                if (showingSuggested) actions.suggestionOptions(item) else actions.options(item, from)
+            },
             search = search,
         )
     } }

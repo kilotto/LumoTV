@@ -55,9 +55,11 @@ interface HomeOpen {
     fun channel(channel: Channel, inFavorites: Boolean)
     fun replay(channel: Channel, programme: Programme, fromMillis: Long)
     fun movie(movie: Movie)
-    fun resumeMovie(movie: Movie)
+    fun resumeMovie(movie: Movie, fromStart: Boolean = false)
     fun series(series: Series)
-    fun resumeSeries(series: Series, episodeId: String)
+    fun resumeSeries(series: Series, episodeId: String, fromStart: Boolean = false)
+    /** La scheda della serie, con il focus su quell'episodio. */
+    fun seriesEpisode(series: Series, episodeId: String)
 }
 
 /** I riquadri di canali, film e serie: gli stessi nella Home e nella Ricerca. */
@@ -141,6 +143,8 @@ fun homeRows(
     fun continueCard(entry: Continuing): HomeCard? {
         val progress = WatchProgress(entry.positionMillis, entry.durationMillis).takeIf { it.resumable }
         val drop = Option("Rimuovi da Continua a guardare", removes = true) { remove(entry) }
+        // Solo se c'è un punto da cui riprendere: altrimenti OK parte già dall'inizio.
+        fun restart(play: () -> Unit) = Option("Riproduci dall'inizio", action = play).takeIf { progress != null }
         return when (entry) {
             is Continuing.Film -> movies?.title(entry.movieId)?.let { movie ->
                 cards.movie(movie).copy(
@@ -149,9 +153,10 @@ fun homeRows(
                     progress = progress,
                     onClick = { open.resumeMovie(movie) },
                     // Segnarlo come visto lo toglie da qui.
-                    options = listOf(drop) + actions.options(Saved(SavedKind.MOVIE, movie.id)) { after ->
-                        after.continuing.none { it.key == entry.key }
-                    },
+                    options = listOfNotNull(restart { open.resumeMovie(movie, fromStart = true) }, drop) +
+                        actions.options(Saved(SavedKind.MOVIE, movie.id)) { after ->
+                            after.continuing.none { it.key == entry.key }
+                        },
                 )
             }
             is Continuing.Show -> series?.title(entry.seriesId)?.let { item ->
@@ -166,7 +171,11 @@ fun homeRows(
                     },
                     progress = progress,
                     onClick = { open.resumeSeries(item, entry.episodeId) },
-                    options = listOf(drop) + actions.options(Saved(SavedKind.SERIES, item.id)),
+                    options = listOfNotNull(
+                        restart { open.resumeSeries(item, entry.episodeId, fromStart = true) },
+                        Option("Vai alla scheda della serie") { open.seriesEpisode(item, entry.episodeId) },
+                        drop,
+                    ) + actions.options(Saved(SavedKind.SERIES, item.id)),
                 )
             }
             is Continuing.Replay -> {
@@ -180,7 +189,7 @@ fun homeRows(
                     logo = true,
                     progress = progress,
                     onClick = { open.replay(channel, entry.programme, entry.positionMillis) },
-                    options = listOf(drop),
+                    options = listOfNotNull(restart { open.replay(channel, entry.programme, 0) }, drop),
                 )
             }
         }

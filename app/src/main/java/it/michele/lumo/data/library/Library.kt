@@ -72,14 +72,16 @@ data class Library(
     val continuing: List<Continuing> = emptyList(),
     /** Film visti e serie completate. */
     val watched: List<Saved> = emptyList(),
-    /** Film suggeriti che non interessano. */
+    /** Film e serie suggeriti che non interessano. */
     val dismissed: List<Saved> = emptyList(),
 ) {
     /** Film da non suggerire: già scelti, già visti o scartati. */
-    val notSuggested: Set<Int>
-        get() = (favorites + watchlist + watched + dismissed)
-            .filter { it.kind == SavedKind.MOVIE }
-            .mapTo(HashSet()) { it.id }
+    val notSuggested: Set<Int> get() = notSuggested(SavedKind.MOVIE)
+
+    /** Lo stesso per un tipo: film o serie. */
+    fun notSuggested(kind: SavedKind): Set<Int> = (favorites + watchlist + watched + dismissed)
+        .filter { it.kind == kind }
+        .mapTo(HashSet()) { it.id }
 
     fun dismiss(item: Saved): Library = if (item in dismissed) this else copy(dismissed = listOf(item) + dismissed)
 

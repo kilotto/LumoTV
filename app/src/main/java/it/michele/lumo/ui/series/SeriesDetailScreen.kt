@@ -111,6 +111,10 @@ fun SeriesDetailScreen(
     onOpen: (Series) -> Unit,
     onRetry: () -> Unit,
     onBack: () -> Unit,
+    /** Il focus è arrivato sull'episodio chiesto in apertura. */
+    onEpisodeShown: () -> Unit,
+    /** Solo se la serie è tra i suggeriti: la toglie da lì. */
+    onDismiss: (() -> Unit)?,
 ) {
     val series = detail.series
     val info = detail.info
@@ -133,7 +137,8 @@ fun SeriesDetailScreen(
     }
     // L'episodio su cui entrare nella riga: l'ultimo a fuoco, altrimenti quello da riprendere.
     var lastFocused by remember { mutableStateOf(returningEpisode) }
-    val target = episodes.firstOrNull { it.id == lastFocused }
+    val target = episodes.firstOrNull { it.id == detail.arrivingEpisode }
+        ?: episodes.firstOrNull { it.id == lastFocused }
         ?: episodes.firstOrNull { it.id == resume?.episode?.id }
         ?: episodes.firstOrNull()
     val inVersions = detail.versions.any { it.id == returningRelated }
@@ -169,6 +174,14 @@ fun SeriesDetailScreen(
         }.requestFocus()
         settled = true
     }
+    // Gli episodi arrivano dopo la scheda: solo allora si può andare su quello chiesto.
+    LaunchedEffect(detail.arrivingEpisode) {
+        if (detail.arrivingEpisode == null) return@LaunchedEffect
+        withFrameNanos { }
+        withFrameNanos { }
+        episodeFocus.requestFocus()
+        onEpisodeShown()
+    }
     BackHandler { onBack() }
 
     Box(Modifier.fillMaxSize()) {
@@ -191,6 +204,7 @@ fun SeriesDetailScreen(
                     onPlay = onPlay,
                     onRetry = onRetry,
                     onBack = onBack,
+                    onDismiss = onDismiss,
                     // Tornando sui pulsanti si rivede anche il titolo.
                     onFocused = { scope.launch { list.animateScrollToItem(0) } },
                 )
@@ -350,6 +364,7 @@ private fun Header(
     onPlay: (Episode, fromStart: Boolean, fromList: Boolean) -> Unit,
     onRetry: () -> Unit,
     onBack: () -> Unit,
+    onDismiss: (() -> Unit)?,
     onFocused: () -> Unit,
 ) {
     val series = detail.series
@@ -438,9 +453,16 @@ private fun Header(
             if (resume?.kind == Resume.Kind.CONTINUE) {
                 IconAction(R.drawable.ic_replay, "Dall'inizio", { onPlay(resume.episode, true, false) })
             }
-            info?.trailer?.let { TrailerButton(it, compact = true) }
-            WatchlistButton(actions.inWatchlist(saved), compact = true) { actions.toggleWatchlist(saved) }
-            FavoriteButton(actions.isFavorite(saved), compact = true) { actions.toggleFavorite(saved) }
+            info?.trailer?.let { TrailerButton(it) }
+            WatchlistButton(actions.inWatchlist(saved)) { actions.toggleWatchlist(saved) }
+            FavoriteButton(actions.isFavorite(saved)) { actions.toggleFavorite(saved) }
+            if (onDismiss != null) {
+                IconAction(R.drawable.ic_hide, "Non mi interessa", {
+                    // Il pulsante sparisce: il focus passa prima a quello principale.
+                    mainFocus.requestFocus()
+                    onDismiss()
+                }, Modifier.padding(start = 24.dp))
+            }
         }
     }
 }
