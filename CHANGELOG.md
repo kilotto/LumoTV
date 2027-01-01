@@ -3,6 +3,12 @@
 Una sezione per release, la più recente in alto. Date e commit di codice sono quelli di `git log`.
 Si aggiorna a ogni release, insieme alla riga in `docs/distribuzione.md`.
 
+## 1.2.9 (codice 13), 01/01/2027
+Commit `01afbf7`
+- Film ed episodi: la trama compare nella fascia informazioni del player
+- Film, serie e Replay: velocità di riproduzione (0,75×, Normale, 1,25×, 1,5×, 2×) dal tasto Menu; ogni video riparte da Normale
+- Film ed episodi: la scelta dei sottotitoli è ricordata
+
 ## 1.2.8 (codice 12), 26/12/2026
 Commit `5ec34b3`
 - Fire TV con Fire OS 7 o precedenti (provato su Stick Lite): corretto il video che si fermava subito dopo l'avvio di un canale, con l'audio che continuava

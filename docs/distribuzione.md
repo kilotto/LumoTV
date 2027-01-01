@@ -43,3 +43,4 @@ Controllo installazioni con approvazione, aggiunto con un aggiornamento normale:
 - **Fatto 20/12/2026**: release v1.2.5 (codice 9) pubblicata (lista canali del player semitrasparente, «Adesso in TV» solo preferiti, tolta la riga «Canali recenti» dalla Home). Il commit di codice è `c2f7503`.
 - **Fatto 21/12/2026**: release v1.2.7 (codice 11) pubblicata (cambio categoria dall'anteprima Live senza fermare il video). Il commit di codice è `f6861d8`.
 - **Fatto 26/12/2026**: release v1.2.8 (codice 12) pubblicata (video che si fermava con l’audio che continuava su Fire OS 7, vedi `docs/live.md`; provata su Fire TV Stick Lite). Il commit di codice è `5ec34b3`.
+- **Fatto 01/01/2027**: release v1.2.9 (codice 13) pubblicata (trama nel player, velocità di riproduzione in film, serie e Replay, sottotitoli ricordati). Il commit di codice è `01afbf7`.
