@@ -45,3 +45,4 @@ Categorie (senza la barra delle sezioni: provata e tolta, resta il doppio ◀; n
 - In HLS non usare `DefaultHlsExtractorFactory` con `FLAG_DETECT_ACCESS_UNITS`/`NON_IDR`: il video va a scatti
 - La guida del fornitore contiene doppioni sfalsati di pochi minuti: il parser li unisce
 - La guida dei riquadri si chiede appena c'è il catalogo Live, senza aspettare film e serie, e solo per quelli a schermo
+- Nel Replay il tasto Menu apre la velocità (0,75×–2×, 01/01/2027), la stessa dei film; torna Normale a ogni programma. La diretta non ce l'ha

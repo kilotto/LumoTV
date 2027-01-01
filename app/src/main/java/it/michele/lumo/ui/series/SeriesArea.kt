@@ -70,6 +70,7 @@ fun SeriesArea(
                     isEpisode = true,
                     title = MovieTitles.split(detail.series.name).first,
                     subtitle = episodeLabel(detail.series, episode),
+                    plot = episode.plot,
                     address = episodeUrl(credentials, episode.id, episode.ext),
                     startMillis = playing.startMillis,
                     durationMillis = (episode.durationSeconds ?: 0) * 1000,

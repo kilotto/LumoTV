@@ -69,6 +69,10 @@ class LivePlayer(
     private val _paused = MutableStateFlow(false)
     val paused: StateFlow<Boolean> = _paused.asStateFlow()
 
+    private val _speed = MutableStateFlow(1f)
+    /** Velocità di riproduzione, solo nel Replay. */
+    val speed: StateFlow<Float> = _speed.asStateFlow()
+
     private val _seekTarget = MutableStateFlow<Long?>(null)
     /** Posizione scelta con i salti del Replay, non ancora applicata. */
     val seekTarget: StateFlow<Long?> = _seekTarget.asStateFlow()
@@ -125,6 +129,7 @@ class LivePlayer(
     /** [settleMillis] evita di aprire uno stream per ogni canale mentre si fa zapping. */
     fun play(id: Int, settleMillis: Long = 0) {
         replay = null
+        setSpeed(1f)
         channelId = id
         failures = 0
         _paused.value = false
@@ -133,6 +138,7 @@ class LivePlayer(
 
     fun playReplay(request: ReplayRequest, settleMillis: Long = 0) {
         replay = request
+        setSpeed(1f)
         channelId = request.channelId
         // L'archivio si apre solo da minuti interi.
         val limit = ReplaySeek.limit(request.durationMillis, System.currentTimeMillis() - request.start * 1000)
@@ -154,6 +160,11 @@ class LivePlayer(
     fun setPaused(paused: Boolean) {
         _paused.value = paused
         player.playWhenReady = !paused
+    }
+
+    fun setSpeed(speed: Float) {
+        _speed.value = speed
+        player.setPlaybackSpeed(speed)
     }
 
     /**

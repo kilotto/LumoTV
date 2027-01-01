@@ -42,6 +42,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -68,13 +69,15 @@ import it.michele.lumo.player.ReplayRequest
 import it.michele.lumo.ui.components.LumoButton
 import it.michele.lumo.ui.components.ProgressLine
 import it.michele.lumo.ui.components.clockTime
+import it.michele.lumo.ui.video.PlayerMenu
+import it.michele.lumo.ui.video.speedLabel
 import java.util.TimeZone
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.rememberUpdatedState
 
 /**
  * Replay a tutto schermo. OK o play/pausa mette in pausa, sinistra/destra e i tasti di
- * riavvolgimento saltano, Indietro (o la fine del programma) torna alla guida.
+ * riavvolgimento saltano, Menu sceglie la velocità, Indietro (o la fine del programma) torna alla guida.
  */
 @Composable
 fun ReplayScreen(
@@ -124,6 +127,8 @@ fun ReplayScreen(
     val failed = playback as? PlaybackState.Failed
     val pausedFlow = live?.paused
     val paused = if (pausedFlow != null) pausedFlow.collectAsStateWithLifecycle().value else false
+    val speedFlow = live?.speed
+    val speed = if (speedFlow != null) speedFlow.collectAsStateWithLifecycle().value else 1f
     val seekFlow = live?.seekTarget
     val seekTarget = if (seekFlow != null) seekFlow.collectAsStateWithLifecycle().value else null
 
@@ -185,16 +190,18 @@ fun ReplayScreen(
     val videoFocus = remember { FocusRequester() }
     val retryFocus = remember { FocusRequester() }
     val nextFocus = remember { FocusRequester() }
-    LaunchedEffect(failed != null, upNext != null) {
+    var panelOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(failed != null, upNext != null) { if (failed != null || upNext != null) panelOpen = false }
+    LaunchedEffect(failed != null, upNext != null, panelOpen) {
         withFrameNanos { }
-        when {
+        if (!panelOpen) when {
             upNext != null -> nextFocus.requestFocus()
             failed != null -> retryFocus.requestFocus()
             else -> videoFocus.requestFocus()
         }
     }
-    BackHandler { onExit() }
-    val infoShown = upNext == null && (infoVisible || paused || seekTarget != null || playback == PlaybackState.Loading)
+    BackHandler { if (panelOpen) panelOpen = false else onExit() }
+    val infoShown = !panelOpen && upNext == null && (infoVisible || paused || seekTarget != null || playback == PlaybackState.Loading)
 
     Box(
         Modifier
@@ -202,8 +209,12 @@ fun ReplayScreen(
             .background(Color.Black)
             .onPreviewKeyEvent { event ->
                 val player = live
-                // Con un errore a schermo i tasti servono ai pulsanti.
-                if (player == null || failed != null || upNext != null) return@onPreviewKeyEvent false
+                if (event.key == Key.Menu && failed == null && upNext == null) {
+                    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) panelOpen = !panelOpen
+                    return@onPreviewKeyEvent true
+                }
+                // Con il pannello, un errore o il prossimo programma i tasti servono a righe e pulsanti.
+                if (player == null || failed != null || upNext != null || panelOpen) return@onPreviewKeyEvent false
                 val action: () -> Unit = when (event.key) {
                     // Il primo OK mostra solo le informazioni, il secondo mette in pausa.
                     Key.DirectionCenter, Key.Enter -> ({ if (infoShown) player.setPaused(!paused) })
@@ -233,7 +244,7 @@ fun ReplayScreen(
             onRelease = { it.player = null },
             modifier = Modifier.fillMaxSize(),
         )
-        Box(Modifier.fillMaxSize().focusRequester(videoFocus).focusable())
+        Box(Modifier.fillMaxSize().focusRequester(videoFocus).focusProperties { canFocus = !panelOpen }.focusable())
 
         if (playback == PlaybackState.Loading) {
             // Il server non dice quanto manca: barra che scorre e secondi trascorsi.
@@ -310,6 +321,7 @@ fun ReplayScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f),
                             )
+                            if (speed != 1f) Label(speedLabel(speed))
                             Label("Replay")
                         }
                         BandTitle(programme.title)
@@ -336,6 +348,9 @@ fun ReplayScreen(
                     }
                 }
             }
+        }
+        if (panelOpen) {
+            PlayerMenu(speed, { live?.setSpeed(it) }, Modifier.align(Alignment.CenterEnd))
         }
     }
 }

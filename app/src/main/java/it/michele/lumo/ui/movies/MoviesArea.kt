@@ -64,6 +64,7 @@ fun MoviesArea(
                     MovieTitles.split(playing.movie.name).second,
                     state.qualities[playing.movie.id] ?: state.catalog?.quality(playing.movie),
                 ).joinToString("  ·  ").ifEmpty { null },
+                plot = state.details.lastOrNull { it.movie.id == playing.movie.id }?.info?.plot,
                 address = movieUrl(credentials, playing.movie.id, playing.extension),
                 startMillis = playing.startMillis,
                 durationMillis = playing.durationMillis,

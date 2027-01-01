@@ -49,6 +49,10 @@ class VideoPlayer(
     private val _paused = MutableStateFlow(false)
     val paused: StateFlow<Boolean> = _paused.asStateFlow()
 
+    private val _speed = MutableStateFlow(1f)
+    /** Velocità di riproduzione: vale solo per il video aperto. */
+    val speed: StateFlow<Float> = _speed.asStateFlow()
+
     private val _seekTarget = MutableStateFlow<Long?>(null)
     /** Posizione scelta con i salti, non ancora applicata. */
     val seekTarget: StateFlow<Long?> = _seekTarget.asStateFlow()
@@ -129,6 +133,7 @@ class VideoPlayer(
         knownDuration = durationMillis
         failures = 0
         _paused.value = false
+        setSpeed(1f)
         _tracks.value = TrackChoices()
         subtitleChoice = subtitles ?: subtitleChoice
         prepareSubtitles()
@@ -150,6 +155,11 @@ class VideoPlayer(
     fun setPaused(paused: Boolean) {
         _paused.value = paused
         player.playWhenReady = !paused
+    }
+
+    fun setSpeed(speed: Float) {
+        _speed.value = speed
+        player.setPlaybackSpeed(speed)
     }
 
     /** Salto avanti o indietro. Più pressioni si sommano e il file si sposta una volta sola. */

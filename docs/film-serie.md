@@ -28,3 +28,4 @@
 - Un film 4K che non lo dichiara né nel nome né nella categoria resta visibile
 
 - Cerca (19/12/2026): prima voce della colonna categorie in Film e Serie, con la lente. OK apre la tastiera di Lumo (`ui/posters/PosterSearch`) e i risultati sono solo film (o solo serie), sempre su tutto il catalogo, senza duplicati dello stesso titolo, al massimo 300. Il testo resta quando si apre una scheda e si torna; Indietro dai risultati torna alla tastiera, dalla tastiera alla lista
+- Nel player (01/01/2027): trama nella fascia informazioni (3 righe al massimo; per gli episodi quella dell'episodio) e velocità 0,75×–2× nel pannello del tasto Menu (`ui/video/PlayerMenu`). La velocità non si ricorda: ogni video parte da Normale
