@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import it.michele.lumo.ui.live.SummaryText
 import it.michele.lumo.R
 import it.michele.lumo.data.catalog.Guide
 import it.michele.lumo.data.catalog.GuideGrid
@@ -446,17 +447,20 @@ private fun Details(channel: Channel, row: GuideRow?, programme: Programme?, now
             ProgressLine((now - programme.start).toFloat() / programme.durationSeconds.coerceAtLeast(1), Modifier.width(220.dp))
         }
         // La descrizione prende lo spazio che resta.
-        Text(
-            when {
-                programme != null -> programme.description
-                row is GuideRow.Failed -> row.error.hint
-                row != null -> "Il fornitore non manda i programmi di questo canale."
-                else -> ""
-            },
-            style = MaterialTheme.typography.bodySmall,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        if (programme != null) {
+            SummaryText(programme.description, Modifier.weight(1f), textLines = 8, castLines = 3)
+        } else {
+            Text(
+                when {
+                    row is GuideRow.Failed -> row.error.hint
+                    row != null -> "Il fornitore non manda i programmi di questo canale."
+                    else -> ""
+                },
+                style = MaterialTheme.typography.bodySmall,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
         val replayable = programme != null && Guide.canReplay(channel, programme, now)
         Text(
             when {

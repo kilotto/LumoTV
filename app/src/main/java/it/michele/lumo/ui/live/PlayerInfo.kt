@@ -1,5 +1,7 @@
 package it.michele.lumo.ui.live
 
+import androidx.compose.runtime.remember
+import it.michele.lumo.data.xtream.ProgramSummary
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -126,9 +128,10 @@ fun LiveInfo(
                         clockTime(current.stop),
                         "restano ${(current.stop - now + 59) / 60} min",
                     )
-                    if (current.description.isNotEmpty()) {
+                    val line = ProgramSummary.of(current.description).run { text.replace('\n', ' ').ifEmpty { cast } }
+                    if (line.isNotEmpty()) {
                         Text(
-                            current.description,
+                            line,
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -195,12 +198,7 @@ fun PreviewInfo(
             }
         }
         // La descrizione prende lo spazio che resta.
-        Text(
-            current?.description.orEmpty(),
-            style = MaterialTheme.typography.bodySmall,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        SummaryText(current?.description.orEmpty(), Modifier.weight(1f), textLines = 6, castLines = 2)
         if (next != null) {
             Text(
                 "Dopo, ${clockTime(next.start)}  ${next.title}",
@@ -212,3 +210,31 @@ fun PreviewInfo(
         }
     }
 }
+
+/** Trama e, sotto in grigio, il cast: ognuno con le sue righe al massimo. */
+@Composable
+fun SummaryText(description: String, modifier: Modifier = Modifier, textLines: Int, castLines: Int) {
+    val summary = remember(description) { ProgramSummary.of(description) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (summary.text.isNotEmpty()) {
+            // Il peso lascia al cast il suo posto anche quando la trama è lunga.
+            Text(
+                summary.text,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = textLines,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
+        if (summary.people.isNotEmpty()) {
+            Text(
+                summary.cast,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = castLines,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+

@@ -21,3 +21,5 @@ Sta qui perché la cartella Apple si legge soltanto. Stato letto nel codice (non
 | M07 | 01/01/2027 | Scheda film: segnare «Visto» | ⚠️ | Pulsante «Visto»; segnandolo chiede se è piaciuto (per aggiungerlo ai preferiti) |
 | M08 | 01/01/2027 | Suggeriti: esclusi i visti | ✅ | Esclusi i film finiti o segnati visti, in tutte le versioni (solo film: non ci sono suggeriti per le serie) |
 | M09 | 01/01/2027 | Scheda film: gerarchia dei pulsanti | ✅ | Riproduci in evidenza con testo, le azioni secondarie a riquadri con la sola icona (`TileLabelStyle`) |
+| M10 | 01/01/2027 | Continua a guardare: riprendere dal menu | ⚠️ | Stesso ordine, ma la voce è «Riprendi da…» con il minuto |
+| M11 | 01/01/2027 | Guida TV: trama su più righe | ✅ | `ProgramSummary` separa il cast dalla trama («Con …»), toglie la firma «EPG by …» e le righe di disponibilità; limiti di righe nel pannello Live, cast di seguito nella guida. Fire TV ora fa lo stesso |

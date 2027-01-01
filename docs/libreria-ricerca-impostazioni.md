@@ -9,7 +9,7 @@
 - I canali vanno solo nei Preferiti. Mettere un titolo nei Preferiti lo toglie da Da vedere; lo toglie anche finire il film o tutta la serie
 - Preferiti (e Da vedere per film e serie) sono le prime categorie di ogni sezione, anche se vuote
 - Continua a guardare: film e Replay a metà, per le serie l'episodio a metà o il prossimo. «Togli da Continua a guardare» toglie la voce e azzera il punto raggiunto (i visti restano)
-- Menu di una voce: «Riproduci dall'inizio» (solo se c'è un punto da cui riprendere); per le serie «Vai alla scheda della serie», con il focus sull'episodio della voce (Indietro torna alla Home)
+- Menu di una voce: «Riproduci dall'ultimo punto» e «Riproduci dall'inizio» (solo se c'è un punto da cui riprendere); per le serie «Vai alla scheda della serie», con il focus sull'episodio della voce (Indietro torna alla Home)
 - Un Replay esce dall'elenco quando finisce o quando esce dall'archivio; si riprende dal minuto
 - Quando una voce di menu toglie l'elemento da sotto il focus, il focus va **prima** sul vicino
 

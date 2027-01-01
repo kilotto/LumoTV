@@ -20,3 +20,5 @@ Le modifiche precedenti al 01/01/2027 sono in [CHANGELOG.md](../CHANGELOG.md).
 | M07 | 01/01/2027 | Scheda film: segnare «Visto» | ✅ | Icona a occhio (con la spunta se visto), oltre alla voce del menu. Non chiede se è piaciuto |
 | M08 | 01/01/2027 | Suggeriti: esclusi i visti | ✅ | Mai proposti i film visti e le serie completate o cominciate, in nessuna versione |
 | M09 | 01/01/2027 | Scheda film: gerarchia dei pulsanti | ✅ | Riga unica: «Riproduci»/«Riprendi» con testo, il resto a icone col nome a fuoco; «Non mi interessa» staccato in fondo |
+| M10 | 01/01/2027 | Continua a guardare: riprendere dal menu | ✅ | Prima voce «Riproduci dall'ultimo punto», poi «Riproduci dall'inizio» |
+| M11 | 01/01/2027 | Guida TV: trama su più righe | ✅ | Come Apple: cast separato («Con …»), tolte la firma «EPG by …» e le righe di disponibilità. Righe limitate: anteprima 6 + 2, Guida 8 + 3, fasce del player una |

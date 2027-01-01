@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
+import it.michele.lumo.data.xtream.ProgramSummary
 import it.michele.lumo.data.xtream.Programme
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
@@ -337,9 +338,10 @@ fun ReplayScreen(
                             duration(request.durationMillis),
                             "restano $left min",
                         )
-                        if (programme.description.isNotEmpty()) {
+                        val line = ProgramSummary.of(programme.description).run { text.replace('\n', ' ').ifEmpty { cast } }
+                        if (line.isNotEmpty()) {
                             Text(
-                                programme.description,
+                                line,
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
