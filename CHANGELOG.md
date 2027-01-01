@@ -3,6 +3,12 @@
 Una sezione per release, la più recente in alto. Date e commit di codice sono quelli di `git log`.
 Si aggiorna a ogni release, insieme alla riga in `docs/distribuzione.md`.
 
+## 1.2.10 (codice 14), 01/01/2027
+Commit `b8a4a84`
+- Film e Serie: categoria «Suggeriti per te», con «Non mi interessa»; per le serie si parte dalle serie preferite
+- Scheda film: si può segnare come visto; solo «Riproduci» ha il testo, le altre azioni sono icone col nome a fuoco
+- Continua a guardare: dal menu «Riproduci dall'inizio» e, per le serie, «Vai alla scheda della serie»
+
 ## 1.2.9 (codice 13), 01/01/2027
 Commit `01afbf7`
 - Film ed episodi: la trama compare nella fascia informazioni del player
